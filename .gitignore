@@ -1,0 +1,78 @@
+# ── CMake build directories ──────────────────────────────────────────────────
+build/
+buildwin/build/
+buildosx/build/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+install_manifest.txt
+CTestTestfile.cmake
+
+# ── Compiled output ───────────────────────────────────────────────────────────
+*.o
+*.obj
+*.a
+*.lib
+*.dll
+*.so
+*.dylib
+*.pdb
+*.ilk
+*.exp
+*.exe
+
+# ── MSVC / Visual Studio ──────────────────────────────────────────────────────
+*.sln
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.suo
+*.user
+*.aps
+*.ncb
+*.sdf
+*.opensdf
+*.cachefile
+*.VC.db
+*.VC.opendb
+.vs/
+
+# ── Generated / intermediate files ───────────────────────────────────────────
+*.recipe
+*.tlog
+*.log
+*.dir/
+x64/
+x86/
+Debug/
+Release/
+RelWithDebInfo/
+MinSizeRel/
+
+# ── IDE and editor noise ──────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.kdev4
+*.cbp
+*.creator
+*.creator.user
+*.sublime-project
+*.sublime-workspace
+*~
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ── gettext compiled translations (keep .po/.pot sources) ────────────────────
+*.mo
+*.gmo
+
+# ── OS packaging artifacts ────────────────────────────────────────────────────
+*.pkg
+*.dmg
+*.exe.installer
+*.zip
+*.tar.gz
+*.tar.bz2
+*.tar.xz

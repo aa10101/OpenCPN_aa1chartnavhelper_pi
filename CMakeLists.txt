@@ -1,58 +1,189 @@
 ##---------------------------------------------------------------------------
 ## Author:      Andras Andras
-## Copyright:   
-## License:     wxWidgets License ??
+## Updated:     2026-12-16  out-of-tree Windows build against local OpenCPN SDK
 ##---------------------------------------------------------------------------
- 
-# define minimum cmake version
-CMAKE_MINIMUM_REQUIRED(VERSION 2.6.2)
 
-PROJECT(aa1chartnavhelper_pi)
+cmake_minimum_required(VERSION 3.15)
+project(aa1chartnavhelper_pi)
 
-SET(PACKAGE_NAME aa1chartnavhelper_pi)
-SET(VERBOSE_NAME Aa1ChartNavHelper)
-SET(TITLE_NAME AA1ChartNavHelper)
-SET(CPACK_PACKAGE_CONTACT "Andras Andras")
+set(PACKAGE_NAME     aa1chartnavhelper_pi)
+set(VERBOSE_NAME     Aa1ChartNavHelper)
+set(TITLE_NAME       AA1ChartNavHelper)
+set(VERSION_MAJOR    "1")
+set(VERSION_MINOR    "1")
 
-SET(VERSION_MAJOR "1")
-SET(VERSION_MINOR "1")
+# ---------------------------------------------------------------------------
+# Paths to the already-built OpenCPN SDK tree at c:\MyTree\Projects\OpenCPN2
+# ---------------------------------------------------------------------------
+set(OCPN_ROOT        "C:/MyTree/Projects/OpenCPN2")
+set(OCPN_INCLUDE     "${OCPN_ROOT}/include")
+set(OCPN_BUILD_INC   "${OCPN_ROOT}/build/include")
+set(OCPN_MODEL_INC   "${OCPN_ROOT}/model/include")
+set(OCPN_LIB         "${OCPN_ROOT}/build/Debug/opencpn.lib")
 
-#SET(CMAKE_BUILD_TYPE Debug)
+set(WX_ROOT          "${OCPN_ROOT}/cache/wxWidgets-3.3.4")
+set(WX_LIB           "${WX_ROOT}/lib/vc14x_x64_dll")
+set(WX_INC           "${WX_ROOT}/include")
+set(WX_SETUP_INC     "${WX_LIB}/mswud")     # Debug Unicode DLL setup.h location
 
-INCLUDE("cmake/PluginConfigure.cmake")
+set(GLEW_INC         "${OCPN_ROOT}/cache/buildwin/include/glew")
+set(GLEW_LIB         "${OCPN_ROOT}/cache/buildwin/glew32.lib")
 
-SET(SRC_AA1ChartNavHelper
-            src/aa1chartnavhelper_pi.h
-            src/aa1chartnavhelper_pi.cpp
-            src/icons.h
-            src/icons.cpp
-	    	src/Aa1ChartNavHelperUIDialog.h
-	    	src/Aa1ChartNavHelperUIDialog.cpp
-            src/TexFont.cpp
-            src/TexFont.h
-	)
+set(OCPN_PLUGIN_INSTALL_DIR  "C:/Users/aandr/AppData/Local/opencpn/plugins")
 
-IF(WIN32)
-SET(SRC_JSON
-	    src/json_defs.h
-	    src/jsonreader.h
-	    src/jsonval.h
-	    src/jsonwriter.h
-	    src/jsonreader.cpp
-	    src/jsonval.cpp
-	    src/jsonwriter.cpp
-        )
-ENDIF(WIN32)
+# ---------------------------------------------------------------------------
+# Version header  (cmake/version.h.in -> build/include/version.h)
+# ---------------------------------------------------------------------------
+configure_file(
+  "${CMAKE_CURRENT_SOURCE_DIR}/cmake/version.h.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/include/version.h"
+)
 
-ADD_LIBRARY(${PACKAGE_NAME} SHARED ${SRC_AA1ChartNavHelper} ${SRC_JSON})
+# ---------------------------------------------------------------------------
+# wxJSON shim headers  (opt-in, OFF by default)
+#
+# WHY THIS EXISTS
+# ---------------
+# This plugin vendors the wxJSON library (src/jsonval.cpp, jsonreader.cpp,
+# jsonwriter.cpp) rather than relying on a system-installed copy.  The vendored
+# sources use the include form  #include <wx/jsonval.h>  which assumes that
+# wxJSON is installed as part of the system wxWidgets tree (i.e. that a file
+# wx/jsonval.h exists somewhere on the compiler's include path).
+#
+# When building against a standalone pre-built wxWidgets tree (as this
+# CMakeLists does for the Windows out-of-tree build), wx/jsonval.h does not
+# exist in that tree and the compiler cannot find it.
+#
+# HOW THE SHIM HELPS
+# ------------------
+# Enabling OCPN_CREATE_WXJSON_SHIM causes CMake to generate four tiny
+# forwarding headers inside the build directory at
+#
+#   ${CMAKE_CURRENT_BINARY_DIR}/shim/wx/
+#       jsonval.h      ->  #include "../../src/jsonval.h"
+#       jsonreader.h   ->  #include "../../src/jsonreader.h"
+#       jsonwriter.h   ->  #include "../../src/jsonwriter.h"
+#       json_defs.h    ->  #include "../../src/json_defs.h"
+#
+# The build directory's shim/ folder is prepended to the include path, so
+# when the compiler encounters  #include <wx/jsonval.h>  it finds and uses
+# the forwarding header which redirects to the vendored src/ copy.
+# The vendored source code is never modified.
+#
+# WHEN TO ENABLE
+# --------------
+# Set  -DOCPN_CREATE_WXJSON_SHIM=ON  on the cmake command line when building
+# against a standalone wxWidgets tree that does not ship wxJSON headers
+# (e.g. the pre-built wxWidgets binaries used by the OpenCPN Windows build).
+# Leave it OFF (the default) if your wxWidgets installation already provides
+# wx/jsonval.h (e.g. a system wxWidgets package on Linux/macOS).
+# ---------------------------------------------------------------------------
+option(OCPN_CREATE_WXJSON_SHIM
+  "Generate build/shim/wx/ forwarding headers for vendored wxJSON sources"
+  OFF
+)
 
-TARGET_LINK_LIBRARIES( ${PACKAGE_NAME} ${wxWidgets_LIBRARIES} )
+if(OCPN_CREATE_WXJSON_SHIM)
+  message(STATUS "OCPN_CREATE_WXJSON_SHIM=ON: generating wx/json shim headers in ${CMAKE_CURRENT_BINARY_DIR}/shim/wx/")
+  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/shim/wx")
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/shim/wx/jsonval.h"    "#include \"../../src/jsonval.h\"\n")
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/shim/wx/jsonreader.h" "#include \"../../src/jsonreader.h\"\n")
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/shim/wx/jsonwriter.h" "#include \"../../src/jsonwriter.h\"\n")
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/shim/wx/json_defs.h"  "#include \"../../src/json_defs.h\"\n")
+endif()
 
-IF (QT_ANDROID )
-    TARGET_LINK_LIBRARIES( ${PACKAGE_NAME} ${OCPN_Core_LIBRARIES} )
-    TARGET_LINK_LIBRARIES( ${PACKAGE_NAME} "-lgnustl_shared")
-ENDIF(QT_ANDROID)
+# ---------------------------------------------------------------------------
+# Compiler flags
+# ---------------------------------------------------------------------------
+add_definitions(
+  -D__MSVC__
+  -D_CRT_NONSTDC_NO_DEPRECATE
+  -D_CRT_SECURE_NO_DEPRECATE
+  -DPSAPI_VERSION=1
+  -D_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS=1
+  -D_HAS_STD_BYTE=0
+  -DUNICODE -D_UNICODE
+  -DWXUSINGDLL
+  -DocpnUSE_GL
+  -DMAKING_PLUGIN
+  -DHAVE_WX_GESTURE_EVENTS
+)
 
-INCLUDE("cmake/PluginInstall.cmake")
-INCLUDE("cmake/PluginLocalization.cmake")
-INCLUDE("cmake/PluginPackage.cmake")
+# Suppress /W4 noise from vendor headers
+string(REPLACE "/W3" "/W1" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+
+# ---------------------------------------------------------------------------
+# Include paths
+# ---------------------------------------------------------------------------
+include_directories(
+  "${CMAKE_CURRENT_BINARY_DIR}/include"   # generated version.h  (must be first)
+  "${OCPN_INCLUDE}"                       # ocpn_plugin.h, DECL_EXP, etc.
+  "${OCPN_BUILD_INC}"                     # generated config.h
+  "${OCPN_MODEL_INC}"                     # model headers used by ocpn_plugin.h
+  "${WX_INC}"                             # wx/*.h
+  "${WX_SETUP_INC}"                       # wx/setup.h (Debug DLL config)
+  "${GLEW_INC}"                           # GL/glew.h
+  "${CMAKE_CURRENT_SOURCE_DIR}/src"       # plugin own headers
+)
+
+# When the wxJSON shim is active its directory must appear before the real
+# wxWidgets include tree so the compiler picks up shim/wx/jsonval.h before
+# it fails looking for a non-existent wx/jsonval.h in the wxWidgets tree.
+if(OCPN_CREATE_WXJSON_SHIM)
+  include_directories(BEFORE "${CMAKE_CURRENT_BINARY_DIR}/shim")
+endif()
+
+# ---------------------------------------------------------------------------
+# Sources
+# ---------------------------------------------------------------------------
+set(SRC_PLUGIN
+  src/aa1chartnavhelper_pi.h
+  src/aa1chartnavhelper_pi.cpp
+  src/icons.h
+  src/icons.cpp
+  src/Aa1ChartNavHelperUIDialog.h
+  src/Aa1ChartNavHelperUIDialog.cpp
+  src/TexFont.cpp
+  src/TexFont.h
+)
+
+# Vendored wxJSON – Windows only (Linux/macOS get wxJSON from the system wxWidgets)
+set(SRC_JSON
+  src/json_defs.h
+  src/jsonreader.h   src/jsonreader.cpp
+  src/jsonval.h      src/jsonval.cpp
+  src/jsonwriter.h   src/jsonwriter.cpp
+)
+
+# ---------------------------------------------------------------------------
+# Shared library
+# ---------------------------------------------------------------------------
+add_library(${PACKAGE_NAME} SHARED ${SRC_PLUGIN} ${SRC_JSON})
+
+# wxWidgets Debug DLL import libs
+target_link_libraries(${PACKAGE_NAME}
+  "${WX_LIB}/wxmsw33ud_core.lib"
+  "${WX_LIB}/wxmsw33ud_adv.lib"
+  "${WX_LIB}/wxmsw33ud_html.lib"
+  "${WX_LIB}/wxmsw33ud_gl.lib"
+  "${WX_LIB}/wxbase33ud.lib"
+  "${WX_LIB}/wxbase33ud_net.lib"
+  "${WX_LIB}/wxbase33ud_xml.lib"
+  "${GLEW_LIB}"
+  opengl32.lib
+  gdi32.lib
+  user32.lib
+  "${OCPN_LIB}"
+)
+
+# ---------------------------------------------------------------------------
+# Install into OpenCPN's plugin folder
+# ---------------------------------------------------------------------------
+install(TARGETS ${PACKAGE_NAME}
+  RUNTIME DESTINATION "${OCPN_PLUGIN_INSTALL_DIR}"
+  LIBRARY DESTINATION "${OCPN_PLUGIN_INSTALL_DIR}"
+)
+
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/data/"
+  DESTINATION "${OCPN_PLUGIN_INSTALL_DIR}/${PACKAGE_NAME}/data"
+)
