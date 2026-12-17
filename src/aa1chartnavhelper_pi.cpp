@@ -112,7 +112,7 @@ NOTES: The intent for building this plugin was to help the training and practice
 //---------------------------------------------------------------------------------------------------------
 
 aa1chartnavhelper_pi::aa1chartnavhelper_pi(void *ppimgr)
-    : opencpn_plugin_114(ppimgr),
+    : opencpn_plugin_116(ppimgr),
     //m_bShowPlot(false),
     m_bShowCompass(false)
     //m_bComputingPlot(false)

@@ -40,7 +40,7 @@
 #include "version.h"
 
 #define     MY_API_VERSION_MAJOR    1
-#define     MY_API_VERSION_MINOR    14
+#define     MY_API_VERSION_MINOR    16
 
 #include "ocpn_plugin.h"
 
@@ -59,7 +59,7 @@ class aa1chartnavhelper_pi;
 class Aa1ChartNavHelperUIDialog;
 class Aa1ChartNavHelperPlotSettingsDialog;
 
-class aa1chartnavhelper_pi : public opencpn_plugin_114
+class aa1chartnavhelper_pi : public opencpn_plugin_116
 {
 public:
     aa1chartnavhelper_pi(void *ppimgr);
