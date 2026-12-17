@@ -1091,6 +1091,19 @@ wxString CalcGridText( float latlon, float spacing, bool bPostfix )
  **
  ** @return [void]
  ************************************************************************/
+/** True when a minor grid position is also a major grid position.
+ *  The major loop already writes the label there; writing it again from the
+ *  minor loop draws it twice, a few pixels apart (issue #1). Positions are
+ *  accumulated in float, so allow a quarter of the minor/major step ratio.
+ */
+static bool isMajorGridPosition(double value, double majorSpacing, double minorSpacing)
+{
+    if (majorSpacing <= 0 || minorSpacing <= 0) return false;
+    double steps = value / majorSpacing;
+    double tolerance = 0.25 * minorSpacing / majorSpacing;
+    return fabs(steps - floor(steps + 0.5)) < tolerance;
+}
+
 void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
 {
     //if ( fabs( vp->rotation ) < 1e-5 )
@@ -1166,7 +1179,9 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
         myDrawLine(dc, 0, r.y, RULER_WIDTH_SMALL, r.y );
         myDrawLine(dc, w - RULER_WIDTH_SMALL, r.y, w, r.y );
         //dc->DrawText( st, 0, r.y ); // draw text
-        myDrawText(dc, st, 0, r.y, false, aFont, aTexFont);
+        // the major loop already labelled major positions (issue #1)
+        if (!isMajorGridPosition(lat, gridlatMajor, gridlatMinor))
+            myDrawText(dc, st, 0, r.y, false, aFont, aTexFont);
         lat = lat + gridlatMinor;
         
         minor_count++;
@@ -1234,7 +1249,9 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
         myDrawLine(dc, r.x, 0, r.x, RULER_WIDTH_SMALL);
         myDrawLine(dc, r.x, h - rulerDeltaFromBottom - RULER_WIDTH_SMALL, r.x, h - rulerDeltaFromBottom );
         //dc->DrawText( st, r.x, h - rulerDeltaFromBottom - rulerLabelHeight);
-        myDrawText(dc, st, r.x, h - rulerDeltaFromBottom - rulerLabelHeight, false, aFont, aTexFont);
+        // the major loop already labelled major positions (issue #1)
+        if (!isMajorGridPosition(lon, gridlonMajor, gridlonMinor))
+            myDrawText(dc, st, r.x, h - rulerDeltaFromBottom - rulerLabelHeight, false, aFont, aTexFont);
 
         lon = lon + gridlonMinor;
         if( lon > 180.0 ) {

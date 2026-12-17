@@ -11,7 +11,7 @@ set(VERBOSE_NAME     Aa1ChartNavHelper)
 set(TITLE_NAME       AA1ChartNavHelper)
 set(CPACK_PACKAGE_CONTACT "Andras Andras")
 set(VERSION_MAJOR    "1")
-set(VERSION_MINOR    "5")
+set(VERSION_MINOR    "6")
 
 # OpenCPN plugin API headers (and, for Windows, the opencpn.exe export list) for
 # the official OpenCPN 5.14.2 release, kept in the repository.
