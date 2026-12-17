@@ -11,7 +11,7 @@ set(VERBOSE_NAME     Aa1ChartNavHelper)
 set(TITLE_NAME       AA1ChartNavHelper)
 set(CPACK_PACKAGE_CONTACT "Andras Andras")
 set(VERSION_MAJOR    "1")
-set(VERSION_MINOR    "1")
+set(VERSION_MINOR    "3")
 
 # ---------------------------------------------------------------------------
 # External locations (pass with -D on the cmake command line)
