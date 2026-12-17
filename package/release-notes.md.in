@@ -22,8 +22,11 @@ OpenCPN rejects a file made for another platform with "Incompatible import plugi
 3. Tick **Enabled** on **Chart Nav Helper** and click **Ok**.
 4. Click the plugin's toolbar button and tick **Enable Compass**.
 
-## Changes in 1.5
+## Changes in 1.6
 
-- Builds for macOS and Linux in addition to Windows, made by GitHub Actions.
+- Ruler labels are drawn only once; before, some were written twice a few pixels apart (#1).
+- Ruler labels no longer overlap: when they would, the whole ruler switches to the next coarser label spacing, based on the measured text size (#2).
+- Ruler ticks at major positions are drawn once, on the exact position; before, rounding put a second tick a few pixels away (#3).
+- Bottom ruler ticks reach the bottom edge of the chart window, and the long ticks stand out clearly from the short ones (#4).
 
 Settings from earlier versions (including Rose scale and Text scale, added in 1.4) are kept.
