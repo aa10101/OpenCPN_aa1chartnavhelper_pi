@@ -126,6 +126,9 @@ elseif(OCPN_FLAVOR STREQUAL "official" AND WIN32)
   set(PKG_DEFAULT_TARGET "msvc-wx32")
 elseif(OCPN_FLAVOR STREQUAL "system" AND NOT WIN32)
   find_package(wxWidgets 3.2 REQUIRED COMPONENTS gl adv html xml net core base)
+  # Link the classic libGL.so.1 like OpenCPN does; libOpenGL.so.0 (GLVND) is in a
+  # separate package that OpenCPN users may not have installed.
+  set(OpenGL_GL_PREFERENCE LEGACY)
   find_package(OpenGL REQUIRED)
   set(OCPN_INCLUDE_DIRS "${OCPN_API_DIR}/include")
 else()

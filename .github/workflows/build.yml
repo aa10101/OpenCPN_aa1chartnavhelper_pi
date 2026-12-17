@@ -113,6 +113,8 @@ jobs:
         run: |
           nm -D --defined-only build/libaa1chartnavhelper_pi.so | grep -E ' (create_pi|destroy_pi)$'
           echo "Exported symbols: $(nm -D --defined-only build/libaa1chartnavhelper_pi.so | grep -c ' T ')"
+          readelf -d build/libaa1chartnavhelper_pi.so | grep NEEDED
+          if readelf -d build/libaa1chartnavhelper_pi.so | grep -q 'libOpenGL.so'; then echo 'links libOpenGL.so (GLVND), expected libGL.so.1'; exit 1; fi
           tar -tzf build/packages/*.tar.gz
 
       - uses: actions/upload-artifact@v4
