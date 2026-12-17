@@ -26,8 +26,13 @@
 #ifdef ocpnUSE_GL
 
 #include <wx/wx.h>
+#ifdef __APPLE__
+#include <OpenGL/gl.h>
+#include <OpenGL/glu.h>
+#else
 #include <GL/gl.h>
 #include <GL/glu.h>
+#endif
 
 #include "TexFont.h"
 

@@ -1,0 +1,154 @@
+# Builds the plugin on Windows, Linux and macOS.
+#
+#   Windows: 32-bit plugin for the official OpenCPN download (OCPN_FLAVOR=official,
+#            wxWidgets 3.2.9 official vc14x binaries) and the importable
+#            msvc-wx32 tarball.
+#   Linux:   libaa1chartnavhelper_pi.so against Ubuntu's wxWidgets 3.2 (GTK3).
+#   macOS:   libaa1chartnavhelper_pi.dylib against Homebrew's wxWidgets.
+#
+# Each job uploads its result as a workflow artifact.
+name: build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['ocpnPAAcnh*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  WX_VERSION: 3.2.9
+
+jobs:
+  windows:
+    name: Windows (official OpenCPN, 32-bit)
+    runs-on: windows-2022
+    env:
+      WX_ROOT: ${{ github.workspace }}\deps\wxWidgets-3.2.9
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache wxWidgets ${{ env.WX_VERSION }}
+        id: wx-cache
+        uses: actions/cache@v4
+        with:
+          path: deps/wxWidgets-3.2.9
+          key: wx-${{ env.WX_VERSION }}-vc14x-win32-v1
+
+      - name: Download wxWidgets ${{ env.WX_VERSION }} (headers + 32-bit vc14x Dev)
+        if: steps.wx-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          # SHA-1 values from the wxWidgets v3.2.9 release notes
+          $files = [ordered]@{
+            'wxWidgets-3.2.9-headers.7z' = 'f6affb6e4dfd11f8dd3881c408e26759f8fdf472'
+            'wxMSW-3.2.9_vc14x_Dev.7z'   = '012d823743b35365cb7f81bdd9e2daeb7359ff69'
+          }
+          New-Item -ItemType Directory -Force deps/download, $env:WX_ROOT | Out-Null
+          foreach ($f in $files.Keys) {
+            $out = "deps/download/$f"
+            Invoke-WebRequest "https://github.com/wxWidgets/wxWidgets/releases/download/v$env:WX_VERSION/$f" -OutFile $out
+            $sha = (Get-FileHash $out -Algorithm SHA1).Hash.ToLower()
+            if ($sha -ne $files[$f]) { throw "SHA-1 mismatch for $f : $sha" }
+            7z x $out "-o$env:WX_ROOT" -y | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "7z failed for $f" }
+          }
+          Get-ChildItem "$env:WX_ROOT/lib/vc14x_dll" -Filter 'wxmsw32u_core*'
+
+      - name: Configure
+        shell: pwsh
+        run: cmake -S . -B build-official -A Win32 -DOCPN_FLAVOR=official "-DWX_ROOT=$env:WX_ROOT"
+
+      - name: Build and package
+        shell: pwsh
+        run: cmake --build build-official --target build-packages
+
+      - name: Check the plugin DLL
+        shell: pwsh
+        run: |
+          $dumpbin = Get-ChildItem "${env:ProgramFiles}\Microsoft Visual Studio" -Recurse -Filter dumpbin.exe |
+                     Where-Object FullName -match 'Hostx64\\x86' | Select-Object -First 1 -ExpandProperty FullName
+          & $dumpbin /nologo /headers build-official/Release/aa1chartnavhelper_pi.dll | Select-String 'machine \('
+          & $dumpbin /nologo /dependents build-official/Release/aa1chartnavhelper_pi.dll
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aa1chartnavhelper_pi-windows-msvc-wx32
+          path: build-official/packages/*.tar.gz
+          if-no-files-found: error
+
+  linux:
+    name: Linux (Ubuntu 24.04, wxWidgets 3.2 GTK3)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake g++ make libwxgtk3.2-dev libgl-dev libglu1-mesa-dev
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Check exported plugin entry points
+        run: |
+          nm -D --defined-only build/libaa1chartnavhelper_pi.so | grep -E ' (create_pi|destroy_pi)$'
+          echo "Exported symbols: $(nm -D --defined-only build/libaa1chartnavhelper_pi.so | grep -c ' T ')"
+
+      - name: Collect files
+        run: |
+          mkdir -p out/aa1chartnavhelper_pi
+          cp build/libaa1chartnavhelper_pi.so out/
+          cp -r data out/aa1chartnavhelper_pi/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aa1chartnavhelper_pi-linux-ubuntu-24.04-x86_64
+          path: out/
+          if-no-files-found: error
+
+  macos:
+    name: macOS (Homebrew wxWidgets)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: brew install wxwidgets
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Check exported plugin entry points
+        run: |
+          nm -gU build/libaa1chartnavhelper_pi.dylib | grep -E ' _(create_pi|destroy_pi)$'
+          otool -L build/libaa1chartnavhelper_pi.dylib
+
+      - name: Collect files
+        run: |
+          mkdir -p out/aa1chartnavhelper_pi
+          cp build/libaa1chartnavhelper_pi.dylib out/
+          cp -r data out/aa1chartnavhelper_pi/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aa1chartnavhelper_pi-macos-arm64
+          path: out/
+          if-no-files-found: error
