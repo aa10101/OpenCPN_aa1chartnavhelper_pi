@@ -14,41 +14,82 @@ set(VERSION_MAJOR    "1")
 set(VERSION_MINOR    "4")
 
 # ---------------------------------------------------------------------------
-# External locations (pass with -D on the cmake command line)
+# Build flavor and external locations (pass with -D on the cmake command line)
 #
-#   OCPN_ROOT                 (required) Root of the already-built OpenCPN tree
-#   OCPN_PLUGIN_INSTALL_DIR   (required) Folder OpenCPN loads plugins from
-#   WX_ROOT                   (optional) wxWidgets tree
-#                             default: <OCPN_ROOT>/cache/wxWidgets-3.3.4
+#   OCPN_FLAVOR = dev (default)
+#     64-bit plugin for a locally built OpenCPN tree (wxWidgets 3.3).
+#     OCPN_ROOT                 (required) Root of the already-built OpenCPN tree
+#     OCPN_PLUGIN_INSTALL_DIR   (required) Folder OpenCPN loads plugins from
+#     WX_ROOT                   (optional) default: <OCPN_ROOT>/cache/wxWidgets-3.3.4
+#     The build configuration selects the matching libraries:
+#       Debug         -> wxWidgets *ud libs, mswud setup.h, <OCPN_ROOT>/build/Debug/opencpn.lib
+#       anything else -> wxWidgets *u libs,  mswu setup.h,  <OCPN_ROOT>/build/Release/opencpn.lib
 #
-# The build configuration selects the matching libraries:
-#   Debug          -> wxWidgets *ud libs, mswud setup.h, <OCPN_ROOT>/build/Debug/opencpn.lib
-#   anything else  -> wxWidgets *u libs,  mswu setup.h,  <OCPN_ROOT>/build/Release/opencpn.lib
+#   OCPN_FLAVOR = official
+#     32-bit plugin for the official Windows OpenCPN download (wxWidgets 3.2,
+#     plugin target msvc-wx32). Configure with  -A Win32  and build Release.
+#     OCPN_OFFICIAL_SDK         (required) folder with include/ocpn_plugin.h and
+#                               lib/opencpn.lib (32-bit import library of opencpn.exe)
+#     WX_ROOT                   (required) wxWidgets 3.2 tree with the official
+#                               vc14x 32-bit binaries (lib/vc14x_dll)
+#     OCPN_PLUGIN_INSTALL_DIR   (optional) only needed for "cmake --install"
 # ---------------------------------------------------------------------------
-set(OCPN_ROOT "" CACHE PATH "Root of the built OpenCPN tree")
+set(OCPN_FLAVOR "dev" CACHE STRING "dev = local 64-bit OpenCPN tree, official = official 32-bit OpenCPN")
+set_property(CACHE OCPN_FLAVOR PROPERTY STRINGS dev official)
 set(OCPN_PLUGIN_INSTALL_DIR "" CACHE PATH "OpenCPN plugin install folder")
 
-if(NOT OCPN_ROOT)
-  message(FATAL_ERROR "OCPN_ROOT is not set. Pass -DOCPN_ROOT=<path to built OpenCPN tree>")
+if(OCPN_FLAVOR STREQUAL "dev")
+  set(OCPN_ROOT "" CACHE PATH "Root of the built OpenCPN tree")
+  if(NOT OCPN_ROOT)
+    message(FATAL_ERROR "OCPN_ROOT is not set. Pass -DOCPN_ROOT=<path to built OpenCPN tree>")
+  endif()
+  if(NOT OCPN_PLUGIN_INSTALL_DIR)
+    message(FATAL_ERROR "OCPN_PLUGIN_INSTALL_DIR is not set. Pass -DOCPN_PLUGIN_INSTALL_DIR=<OpenCPN plugins folder>")
+  endif()
+
+  set(WX_ROOT "${OCPN_ROOT}/cache/wxWidgets-3.3.4" CACHE PATH "wxWidgets tree")
+  set(WX_VER  "33")
+  set(WX_LIB  "${WX_ROOT}/lib/vc14x_x64_dll")
+
+  set(OCPN_INCLUDE_DIRS
+    "${OCPN_ROOT}/include"                # ocpn_plugin.h, DECL_EXP, etc.
+    "${OCPN_ROOT}/build/include"          # generated config.h
+    "${OCPN_ROOT}/model/include"          # model headers
+    "${OCPN_ROOT}/cache/buildwin/include/glew"
+  )
+  set(OCPN_LIB     "${OCPN_ROOT}/build/$<IF:$<CONFIG:Debug>,Debug,Release>/opencpn.lib")
+  set(EXTRA_LIBS   "${OCPN_ROOT}/cache/buildwin/glew32.lib")
+
+  set(PKG_DEFAULT_TARGET "msvc-64")
+elseif(OCPN_FLAVOR STREQUAL "official")
+  if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+    message(FATAL_ERROR "OCPN_FLAVOR=official builds a 32-bit plugin. Configure with: -A Win32")
+  endif()
+  set(OCPN_OFFICIAL_SDK "" CACHE PATH "Folder with include/ocpn_plugin.h and lib/opencpn.lib for the official OpenCPN")
+  set(WX_ROOT "" CACHE PATH "wxWidgets 3.2 tree (official vc14x 32-bit binaries)")
+  if(NOT EXISTS "${OCPN_OFFICIAL_SDK}/include/ocpn_plugin.h" OR NOT EXISTS "${OCPN_OFFICIAL_SDK}/lib/opencpn.lib")
+    message(FATAL_ERROR "OCPN_OFFICIAL_SDK must contain include/ocpn_plugin.h and lib/opencpn.lib (now: '${OCPN_OFFICIAL_SDK}')")
+  endif()
+  if(NOT EXISTS "${WX_ROOT}/lib/vc14x_dll/mswu/wx/setup.h")
+    message(FATAL_ERROR "WX_ROOT must be a wxWidgets 3.2 tree with lib/vc14x_dll (now: '${WX_ROOT}')")
+  endif()
+
+  set(WX_VER  "32")
+  set(WX_LIB  "${WX_ROOT}/lib/vc14x_dll")
+
+  set(OCPN_INCLUDE_DIRS "${OCPN_OFFICIAL_SDK}/include")
+  set(OCPN_LIB     "${OCPN_OFFICIAL_SDK}/lib/opencpn.lib")
+  set(EXTRA_LIBS   "")
+
+  set(PKG_DEFAULT_TARGET "msvc-wx32")
+else()
+  message(FATAL_ERROR "Unknown OCPN_FLAVOR '${OCPN_FLAVOR}' (use dev or official)")
 endif()
-if(NOT OCPN_PLUGIN_INSTALL_DIR)
-  message(FATAL_ERROR "OCPN_PLUGIN_INSTALL_DIR is not set. Pass -DOCPN_PLUGIN_INSTALL_DIR=<OpenCPN plugins folder>")
-endif()
+message(STATUS "OCPN_FLAVOR=${OCPN_FLAVOR}, wxWidgets in ${WX_ROOT}")
 
-set(WX_ROOT "${OCPN_ROOT}/cache/wxWidgets-3.3.4" CACHE PATH "wxWidgets tree")
-
-set(OCPN_INCLUDE     "${OCPN_ROOT}/include")
-set(OCPN_BUILD_INC   "${OCPN_ROOT}/build/include")
-set(OCPN_MODEL_INC   "${OCPN_ROOT}/model/include")
-set(OCPN_LIB         "${OCPN_ROOT}/build/$<IF:$<CONFIG:Debug>,Debug,Release>/opencpn.lib")
-
-set(WX_LIB           "${WX_ROOT}/lib/vc14x_x64_dll")
 set(WX_INC           "${WX_ROOT}/include")
 set(WX_SFX           "$<IF:$<CONFIG:Debug>,ud,u>")        # wx library suffix per config
 set(WX_SETUP_INC     "${WX_LIB}/msw${WX_SFX}")            # setup.h location per config
-
-set(GLEW_INC         "${OCPN_ROOT}/cache/buildwin/include/glew")
-set(GLEW_LIB         "${OCPN_ROOT}/cache/buildwin/glew32.lib")
 # ---------------------------------------------------------------------------
 # Version header  (cmake/version.h.in -> build/include/version.h)
 # ---------------------------------------------------------------------------
@@ -135,12 +176,9 @@ string(REPLACE "/W3" "/W1" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 # ---------------------------------------------------------------------------
 include_directories(
   "${CMAKE_CURRENT_BINARY_DIR}/include"   # generated version.h  (must be first)
-  "${OCPN_INCLUDE}"                       # ocpn_plugin.h, DECL_EXP, etc.
-  "${OCPN_BUILD_INC}"                     # generated config.h
-  "${OCPN_MODEL_INC}"                     # model headers used by ocpn_plugin.h
+  ${OCPN_INCLUDE_DIRS}                    # ocpn_plugin.h and other OpenCPN headers
   "${WX_INC}"                             # wx/*.h
   "${WX_SETUP_INC}"                       # wx/setup.h (mswud for Debug, mswu otherwise)
-  "${GLEW_INC}"                           # GL/glew.h
   "${CMAKE_CURRENT_SOURCE_DIR}/src"       # plugin own headers
 )
 
@@ -180,14 +218,14 @@ add_library(${PACKAGE_NAME} SHARED ${SRC_PLUGIN} ${SRC_JSON})
 
 # wxWidgets DLL import libs (Debug: *ud, other configs: *u)
 target_link_libraries(${PACKAGE_NAME}
-  "${WX_LIB}/wxmsw33${WX_SFX}_core.lib"
-  "${WX_LIB}/wxmsw33${WX_SFX}_adv.lib"
-  "${WX_LIB}/wxmsw33${WX_SFX}_html.lib"
-  "${WX_LIB}/wxmsw33${WX_SFX}_gl.lib"
-  "${WX_LIB}/wxbase33${WX_SFX}.lib"
-  "${WX_LIB}/wxbase33${WX_SFX}_net.lib"
-  "${WX_LIB}/wxbase33${WX_SFX}_xml.lib"
-  "${GLEW_LIB}"
+  "${WX_LIB}/wxmsw${WX_VER}${WX_SFX}_core.lib"
+  "${WX_LIB}/wxmsw${WX_VER}${WX_SFX}_adv.lib"
+  "${WX_LIB}/wxmsw${WX_VER}${WX_SFX}_html.lib"
+  "${WX_LIB}/wxmsw${WX_VER}${WX_SFX}_gl.lib"
+  "${WX_LIB}/wxbase${WX_VER}${WX_SFX}.lib"
+  "${WX_LIB}/wxbase${WX_VER}${WX_SFX}_net.lib"
+  "${WX_LIB}/wxbase${WX_VER}${WX_SFX}_xml.lib"
+  ${EXTRA_LIBS}
   opengl32.lib
   gdi32.lib
   user32.lib
@@ -197,14 +235,16 @@ target_link_libraries(${PACKAGE_NAME}
 # ---------------------------------------------------------------------------
 # Install into OpenCPN's plugin folder
 # ---------------------------------------------------------------------------
-install(TARGETS ${PACKAGE_NAME}
-  RUNTIME DESTINATION "${OCPN_PLUGIN_INSTALL_DIR}"
-  LIBRARY DESTINATION "${OCPN_PLUGIN_INSTALL_DIR}"
-)
+if(OCPN_PLUGIN_INSTALL_DIR)
+  install(TARGETS ${PACKAGE_NAME}
+    RUNTIME DESTINATION "${OCPN_PLUGIN_INSTALL_DIR}"
+    LIBRARY DESTINATION "${OCPN_PLUGIN_INSTALL_DIR}"
+  )
 
-install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/data/"
-  DESTINATION "${OCPN_PLUGIN_INSTALL_DIR}/${PACKAGE_NAME}/data"
-)
+  install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/data/"
+    DESTINATION "${OCPN_PLUGIN_INSTALL_DIR}/${PACKAGE_NAME}/data"
+  )
+endif()
 
 # ---------------------------------------------------------------------------
 # build-packages:  Release build + standard OpenCPN plugin tarball
@@ -216,10 +256,12 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/data/"
 # Install it in OpenCPN with  Options > Plugins > "Import plugin...".
 #
 # OCPN_PKG_TARGET / OCPN_PKG_TARGET_VERSION / OCPN_PKG_TARGET_ARCH must match the
-# OpenCPN build the plugin is meant for (PKG_TARGET and PKG_TARGET_VERSION in its
-# generated config.h). The plugin API version is read from src/aa1chartnavhelper_pi.h.
+# OpenCPN build the plugin is meant for (its log line "OCPN_OSDetail: <arch> ;
+# <target> ; <target-version>"). The target defaults to msvc-64 for the dev flavor
+# and msvc-wx32 for the official flavor. The plugin API version is read from
+# src/aa1chartnavhelper_pi.h.
 # ---------------------------------------------------------------------------
-set(OCPN_PKG_TARGET         "msvc-64" CACHE STRING "OpenCPN plugin target (metadata <target>)")
+set(OCPN_PKG_TARGET         "${PKG_DEFAULT_TARGET}" CACHE STRING "OpenCPN plugin target (metadata <target>)")
 set(OCPN_PKG_TARGET_VERSION "10"      CACHE STRING "OpenCPN plugin target version (metadata <target-version>)")
 set(OCPN_PKG_TARGET_ARCH    "x86_64"  CACHE STRING "OpenCPN plugin target architecture (metadata <target-arch>)")
 
