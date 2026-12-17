@@ -1331,6 +1331,12 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
     GridSpacingForRow( ChooseRulerSpacingRow( dc, vp, false, nlat, slat, wlon, elon, dlon, aFont, aTexFont ),
                        gridlonMajor, gridlonMinor, gridlonMicro );
     
+    // Long (major) bottom ticks reach one text height above the top of the labels,
+    // so they stand out from the short (minor) ticks (issue #4).
+    int labelTextW, labelTextH;
+    myGetTextExtent( dc, _T("0"), &labelTextW, &labelTextH, aFont, aTexFont );
+    const int majorTickTop = h - rulerDeltaFromBottom - rulerLabelHeight - labelTextH;
+
     // index of the first major longitude grid line
     k0 = (int)ceil( wlon / gridlonMajor );
     
@@ -1346,7 +1352,7 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
         //GetCanvasPointPix( ( nlat + slat ) / 2, lon, &r );
         r.y = r.y - rulerDeltaFromBottom;
         myDrawLine(dc, r.x, 0, r.x, 0 -1*(- rulerDeltaFromBottom - RULER_WIDTH_SMALL*2));
-        myDrawLine(dc, r.x, h - rulerDeltaFromBottom - RULER_WIDTH_SMALL*2, r.x, h - rulerDeltaFromBottom );
+        myDrawLine(dc, r.x, majorTickTop, r.x, h );   // tick reaches the bottom edge (issue #4)
         //dc->DrawText( st, r.x, h - rulerDeltaFromBottom - rulerLabelHeight);
         myDrawText(dc, st, r.x, h - rulerDeltaFromBottom - rulerLabelHeight, false, aFont, aTexFont);
     }
@@ -1365,7 +1371,7 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
         //GetCanvasPointPix( ( nlat + slat ) / 2, lon, &r );
         r.y = r.y - rulerDeltaFromBottom;
         myDrawLine(dc, r.x, 0, r.x, RULER_WIDTH_SMALL);
-        myDrawLine(dc, r.x, h - rulerDeltaFromBottom - RULER_WIDTH_SMALL, r.x, h - rulerDeltaFromBottom );
+        myDrawLine(dc, r.x, h - rulerDeltaFromBottom - RULER_WIDTH_SMALL, r.x, h );   // tick reaches the bottom edge (issue #4)
         //dc->DrawText( st, r.x, h - rulerDeltaFromBottom - rulerLabelHeight);
         // the major loop already labelled major positions (issue #1)
         if (!isMajorGridPosition(lon, gridlonMajor, gridlonMinor))
@@ -1387,7 +1393,7 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
             //GetCanvasPointPix( ( nlat + slat ) / 2, lon, &r );
             r.y = r.y - rulerDeltaFromBottom;
             myDrawLine(dc, r.x, 0, r.x, RULER_WIDTH_MICRO);
-            myDrawLine(dc, r.x, h - rulerDeltaFromBottom - RULER_WIDTH_MICRO, r.x, h - rulerDeltaFromBottom );
+            myDrawLine(dc, r.x, h - rulerDeltaFromBottom - RULER_WIDTH_MICRO, r.x, h );   // tick reaches the bottom edge (issue #4)
         }
     }
 
