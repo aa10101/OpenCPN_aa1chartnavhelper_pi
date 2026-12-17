@@ -1,6 +1,9 @@
 {
   "version": "0.2.0",
-  // Parameters come from environment variables OCPN_ROOT and OCPN_PLUGIN_INSTALL_DIR (see settings.json).
+  // Parameters come from environment variable OCPN_ROOT (see settings.json).
+  // Both developer OpenCPN builds run portable (-p): they keep config, log and plugins in their
+  // own folder and never touch C:\ProgramData\opencpn or %LOCALAPPDATA%\opencpn\plugins, which
+  // belong to the official OpenCPN installation.
   // ${env:...} is substituted by VS Code itself, so it does not depend on shell quoting.
   "configurations": [
     {
@@ -8,17 +11,17 @@
       "type": "node-terminal",
       "request": "launch",
       "cwd": "${workspaceFolder}",
-      "command": "cmake -S . -B build '-DOCPN_ROOT=${env:OCPN_ROOT}' '-DOCPN_PLUGIN_INSTALL_DIR=${env:OCPN_PLUGIN_INSTALL_DIR}' -DOCPN_CREATE_WXJSON_SHIM=ON; if ($?) { cmake --build build --config Debug }"
+      "command": "cmake -S . -B build '-DOCPN_ROOT=${env:OCPN_ROOT}' '-DOCPN_PLUGIN_INSTALL_DIR=${env:OCPN_ROOT}/build/install/plugins' -DOCPN_CREATE_WXJSON_SHIM=ON; if ($?) { cmake --build build --config Debug }"
     },
     {
       "name": "2. Build and install plugin",
       "type": "node-terminal",
       "request": "launch",
       "cwd": "${workspaceFolder}",
-      "command": "cmake -S . -B build '-DOCPN_ROOT=${env:OCPN_ROOT}' '-DOCPN_PLUGIN_INSTALL_DIR=${env:OCPN_PLUGIN_INSTALL_DIR}' -DOCPN_CREATE_WXJSON_SHIM=ON; if ($?) { cmake --build build --config Debug; if ($?) { cmake --install build --config Debug } }"
+      "command": "cmake -S . -B build '-DOCPN_ROOT=${env:OCPN_ROOT}' '-DOCPN_PLUGIN_INSTALL_DIR=${env:OCPN_ROOT}/build/install/plugins' -DOCPN_CREATE_WXJSON_SHIM=ON; if ($?) { cmake --build build --config Debug; if ($?) { cmake --install build --config Debug } }"
     },
     {
-      "name": "3. Run OpenCPN (installs plugin first)",
+      "name": "3. Run OpenCPN Debug (installs plugin first)",
       // Starts OpenCPN without a debugger (the cppvsdbg debug type is not available in Kiro).
       // Runs the installed OpenCPN in build/install: build/Debug has only the exe and none
       // of the DLLs it needs, so starting it there fails with 0xC0000135 (DLL not found).
@@ -26,14 +29,14 @@
       "request": "launch",
       "preLaunchTask": "Install plugin",
       "cwd": "${env:OCPN_ROOT}/build/install",
-      "command": "& '${env:OCPN_ROOT}/build/install/opencpn.exe'; Write-Host \"OpenCPN exit code: $LASTEXITCODE\""
+      "command": "& '${env:OCPN_ROOT}/build/install/opencpn.exe' -p; Write-Host \"OpenCPN exit code: $LASTEXITCODE\""
     },
     {
       "name": "4. Build release package",
       "type": "node-terminal",
       "request": "launch",
       "cwd": "${workspaceFolder}",
-      "command": "cmake -S . -B build '-DOCPN_ROOT=${env:OCPN_ROOT}' '-DOCPN_PLUGIN_INSTALL_DIR=${env:OCPN_PLUGIN_INSTALL_DIR}' -DOCPN_CREATE_WXJSON_SHIM=ON; if ($?) { cmake --build build --target build-packages }"
+      "command": "cmake -S . -B build '-DOCPN_ROOT=${env:OCPN_ROOT}' '-DOCPN_PLUGIN_INSTALL_DIR=${env:OCPN_ROOT}/build/install/plugins' -DOCPN_CREATE_WXJSON_SHIM=ON; if ($?) { cmake --build build --target build-packages }"
     },
     {
       "name": "5. Run OpenCPN Release (no build, no install)",

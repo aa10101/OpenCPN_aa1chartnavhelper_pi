@@ -1,5 +1,7 @@
 {
-  // Requires environment variables OCPN_ROOT and OCPN_PLUGIN_INSTALL_DIR (see settings.json).
+  // Requires environment variable OCPN_ROOT. The Debug plugin is installed into the developer
+  // OpenCPN in <OCPN_ROOT>/build/install/plugins, which that OpenCPN uses when started with -p.
+  // It never goes into %LOCALAPPDATA%\opencpn\plugins, which belongs to the official OpenCPN.
   // Tasks run cmake directly (no shell) and use VS Code's ${env:...} substitution,
   // so no shell quoting or expansion is involved.
   "version": "2.0.0",
@@ -12,7 +14,7 @@
         "-S", ".",
         "-B", "build",
         "-DOCPN_ROOT=${env:OCPN_ROOT}",
-        "-DOCPN_PLUGIN_INSTALL_DIR=${env:OCPN_PLUGIN_INSTALL_DIR}",
+        "-DOCPN_PLUGIN_INSTALL_DIR=${env:OCPN_ROOT}/build/install/plugins",
         "-DOCPN_CREATE_WXJSON_SHIM=ON"
       ],
       "options": { "cwd": "${workspaceFolder}" },
