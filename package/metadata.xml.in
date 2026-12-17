@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- OpenCPN plugin metadata, read by Options > Plugins > "Import plugin...".
+     <name> must equal the plugin's GetCommonName(). -->
+<plugin version="1">
+  <name>Chart Nav Helper</name>
+  <version>@PKG_VERSION@</version>
+  <release>0</release>
+  <summary>Compass rose and lat/lon rulers for paper-chart style navigation</summary>
+  <api-version>@PKG_API_VERSION@</api-version>
+  <open-source>yes</open-source>
+  <author>Andras Andras</author>
+  <source>https://github.com/aa10101/OpenCPN_aa1chartnavhelper_pi</source>
+  <info-url>https://github.com/aa10101/OpenCPN_aa1chartnavhelper_pi</info-url>
+  <description>Adds a true and magnetic compass rose and lat/lon rulers to the chart, also on printed charts, to support manual navigation practice. Variation comes from the WMM plugin or a configured default. Rose and text size can be scaled for high resolution screens.</description>
+  <target>@PKG_TARGET@</target>
+  <target-version>@PKG_TARGET_VERSION@</target-version>
+  <target-arch>@PKG_TARGET_ARCH@</target-arch>
+</plugin>

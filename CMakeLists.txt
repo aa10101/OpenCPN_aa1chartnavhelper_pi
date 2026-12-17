@@ -20,12 +20,13 @@ set(VERSION_MINOR    "3")
 #   OCPN_PLUGIN_INSTALL_DIR   (required) Folder OpenCPN loads plugins from
 #   WX_ROOT                   (optional) wxWidgets tree
 #                             default: <OCPN_ROOT>/cache/wxWidgets-3.3.4
-#   OCPN_BUILD_CONFIG         (optional) OpenCPN build config holding opencpn.lib
-#                             default: Debug
+#
+# The build configuration selects the matching libraries:
+#   Debug          -> wxWidgets *ud libs, mswud setup.h, <OCPN_ROOT>/build/Debug/opencpn.lib
+#   anything else  -> wxWidgets *u libs,  mswu setup.h,  <OCPN_ROOT>/build/Release/opencpn.lib
 # ---------------------------------------------------------------------------
 set(OCPN_ROOT "" CACHE PATH "Root of the built OpenCPN tree")
 set(OCPN_PLUGIN_INSTALL_DIR "" CACHE PATH "OpenCPN plugin install folder")
-set(OCPN_BUILD_CONFIG "Debug" CACHE STRING "OpenCPN build config containing opencpn.lib")
 
 if(NOT OCPN_ROOT)
   message(FATAL_ERROR "OCPN_ROOT is not set. Pass -DOCPN_ROOT=<path to built OpenCPN tree>")
@@ -39,11 +40,12 @@ set(WX_ROOT "${OCPN_ROOT}/cache/wxWidgets-3.3.4" CACHE PATH "wxWidgets tree")
 set(OCPN_INCLUDE     "${OCPN_ROOT}/include")
 set(OCPN_BUILD_INC   "${OCPN_ROOT}/build/include")
 set(OCPN_MODEL_INC   "${OCPN_ROOT}/model/include")
-set(OCPN_LIB         "${OCPN_ROOT}/build/${OCPN_BUILD_CONFIG}/opencpn.lib")
+set(OCPN_LIB         "${OCPN_ROOT}/build/$<IF:$<CONFIG:Debug>,Debug,Release>/opencpn.lib")
 
 set(WX_LIB           "${WX_ROOT}/lib/vc14x_x64_dll")
 set(WX_INC           "${WX_ROOT}/include")
-set(WX_SETUP_INC     "${WX_LIB}/mswud")     # Debug Unicode DLL setup.h location
+set(WX_SFX           "$<IF:$<CONFIG:Debug>,ud,u>")        # wx library suffix per config
+set(WX_SETUP_INC     "${WX_LIB}/msw${WX_SFX}")            # setup.h location per config
 
 set(GLEW_INC         "${OCPN_ROOT}/cache/buildwin/include/glew")
 set(GLEW_LIB         "${OCPN_ROOT}/cache/buildwin/glew32.lib")
@@ -137,7 +139,7 @@ include_directories(
   "${OCPN_BUILD_INC}"                     # generated config.h
   "${OCPN_MODEL_INC}"                     # model headers used by ocpn_plugin.h
   "${WX_INC}"                             # wx/*.h
-  "${WX_SETUP_INC}"                       # wx/setup.h (Debug DLL config)
+  "${WX_SETUP_INC}"                       # wx/setup.h (mswud for Debug, mswu otherwise)
   "${GLEW_INC}"                           # GL/glew.h
   "${CMAKE_CURRENT_SOURCE_DIR}/src"       # plugin own headers
 )
@@ -176,15 +178,15 @@ set(SRC_JSON
 # ---------------------------------------------------------------------------
 add_library(${PACKAGE_NAME} SHARED ${SRC_PLUGIN} ${SRC_JSON})
 
-# wxWidgets Debug DLL import libs
+# wxWidgets DLL import libs (Debug: *ud, other configs: *u)
 target_link_libraries(${PACKAGE_NAME}
-  "${WX_LIB}/wxmsw33ud_core.lib"
-  "${WX_LIB}/wxmsw33ud_adv.lib"
-  "${WX_LIB}/wxmsw33ud_html.lib"
-  "${WX_LIB}/wxmsw33ud_gl.lib"
-  "${WX_LIB}/wxbase33ud.lib"
-  "${WX_LIB}/wxbase33ud_net.lib"
-  "${WX_LIB}/wxbase33ud_xml.lib"
+  "${WX_LIB}/wxmsw33${WX_SFX}_core.lib"
+  "${WX_LIB}/wxmsw33${WX_SFX}_adv.lib"
+  "${WX_LIB}/wxmsw33${WX_SFX}_html.lib"
+  "${WX_LIB}/wxmsw33${WX_SFX}_gl.lib"
+  "${WX_LIB}/wxbase33${WX_SFX}.lib"
+  "${WX_LIB}/wxbase33${WX_SFX}_net.lib"
+  "${WX_LIB}/wxbase33${WX_SFX}_xml.lib"
   "${GLEW_LIB}"
   opengl32.lib
   gdi32.lib
@@ -202,4 +204,51 @@ install(TARGETS ${PACKAGE_NAME}
 
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/data/"
   DESTINATION "${OCPN_PLUGIN_INSTALL_DIR}/${PACKAGE_NAME}/data"
+)
+
+# ---------------------------------------------------------------------------
+# build-packages:  Release build + standard OpenCPN plugin tarball
+#
+#   cmake --build build --target build-packages
+#
+# Always builds the Release configuration (whatever --config is given) and
+# writes  <build>/packages/aa1chartnavhelper_pi-<version>-<target>-<target-version>.tar.gz
+# Install it in OpenCPN with  Options > Plugins > "Import plugin...".
+#
+# OCPN_PKG_TARGET / OCPN_PKG_TARGET_VERSION / OCPN_PKG_TARGET_ARCH must match the
+# OpenCPN build the plugin is meant for (PKG_TARGET and PKG_TARGET_VERSION in its
+# generated config.h). The plugin API version is read from src/aa1chartnavhelper_pi.h.
+# ---------------------------------------------------------------------------
+set(OCPN_PKG_TARGET         "msvc-64" CACHE STRING "OpenCPN plugin target (metadata <target>)")
+set(OCPN_PKG_TARGET_VERSION "10"      CACHE STRING "OpenCPN plugin target version (metadata <target-version>)")
+set(OCPN_PKG_TARGET_ARCH    "x86_64"  CACHE STRING "OpenCPN plugin target architecture (metadata <target-arch>)")
+
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/src/aa1chartnavhelper_pi.h" _api_lines
+     REGEX "#define[ \t]+MY_API_VERSION_(MAJOR|MINOR)[ \t]+[0-9]+")
+string(REGEX REPLACE ".*MY_API_VERSION_MAJOR[ \t]+([0-9]+).*" "\\1" _api_major "${_api_lines}")
+string(REGEX REPLACE ".*MY_API_VERSION_MINOR[ \t]+([0-9]+).*" "\\1" _api_minor "${_api_lines}")
+set(PKG_API_VERSION "${_api_major}.${_api_minor}")
+
+set(PKG_VERSION  "${VERSION_MAJOR}.${VERSION_MINOR}.0")
+set(PKG_NAME     "${PACKAGE_NAME}-${PKG_VERSION}-${OCPN_PKG_TARGET}-${OCPN_PKG_TARGET_VERSION}")
+set(PKG_ROOT     "${CMAKE_CURRENT_BINARY_DIR}/packages")
+
+add_custom_target(build-packages
+  COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_CURRENT_BINARY_DIR}"
+          --config Release --target ${PACKAGE_NAME}
+  COMMAND "${CMAKE_COMMAND}"
+          "-DPKG_NAME=${PKG_NAME}"
+          "-DPKG_VERSION=${PKG_VERSION}"
+          "-DPKG_API_VERSION=${PKG_API_VERSION}"
+          "-DPKG_TARGET=${OCPN_PKG_TARGET}"
+          "-DPKG_TARGET_VERSION=${OCPN_PKG_TARGET_VERSION}"
+          "-DPKG_TARGET_ARCH=${OCPN_PKG_TARGET_ARCH}"
+          "-DPKG_ROOT=${PKG_ROOT}"
+          "-DPLUGIN_NAME=${PACKAGE_NAME}"
+          "-DPLUGIN_DLL=${CMAKE_CURRENT_BINARY_DIR}/Release/${PACKAGE_NAME}.dll"
+          "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/PackagePlugin.cmake"
+  WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+  COMMENT "Building Release and packaging ${PKG_NAME}.tar.gz"
+  VERBATIM
 )
