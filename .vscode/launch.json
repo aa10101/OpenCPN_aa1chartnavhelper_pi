@@ -1,17 +1,32 @@
 {
   "version": "0.2.0",
+  // Parameters come from environment variables OCPN_ROOT and OCPN_PLUGIN_INSTALL_DIR (see settings.json).
+  // ${env:...} is substituted by VS Code itself, so it does not depend on shell quoting.
   "configurations": [
     {
-      "name": "Debug plugin in OpenCPN",
-      "type": "cppvsdbg",
+      "name": "1. Build plugin only",
+      "type": "node-terminal",
       "request": "launch",
-      // Parameters come from environment variable OCPN_ROOT (see settings.json).
-      "program": "${env:OCPN_ROOT}/build/Debug/opencpn.exe",
-      "args": [],
-      "cwd": "${env:OCPN_ROOT}/build/Debug",
-      "environment": [
-        { "name": "PATH", "value": "${env:OCPN_ROOT}/cache/wxWidgets-3.3.4/lib/vc14x_x64_dll;${env:PATH}" }
-      ]
+      "cwd": "${workspaceFolder}",
+      "command": "cmake -S . -B build '-DOCPN_ROOT=${env:OCPN_ROOT}' '-DOCPN_PLUGIN_INSTALL_DIR=${env:OCPN_PLUGIN_INSTALL_DIR}' -DOCPN_CREATE_WXJSON_SHIM=ON; if ($?) { cmake --build build --config Debug }"
+    },
+    {
+      "name": "2. Build and install plugin",
+      "type": "node-terminal",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "command": "cmake -S . -B build '-DOCPN_ROOT=${env:OCPN_ROOT}' '-DOCPN_PLUGIN_INSTALL_DIR=${env:OCPN_PLUGIN_INSTALL_DIR}' -DOCPN_CREATE_WXJSON_SHIM=ON; if ($?) { cmake --build build --config Debug; if ($?) { cmake --install build --config Debug } }"
+    },
+    {
+      "name": "3. Run OpenCPN (installs plugin first)",
+      // Starts OpenCPN without a debugger (the cppvsdbg debug type is not available in Kiro).
+      // Runs the installed OpenCPN in build/install: build/Debug has only the exe and none
+      // of the DLLs it needs, so starting it there fails with 0xC0000135 (DLL not found).
+      "type": "node-terminal",
+      "request": "launch",
+      "preLaunchTask": "Install plugin",
+      "cwd": "${env:OCPN_ROOT}/build/install",
+      "command": "& '${env:OCPN_ROOT}/build/install/opencpn.exe'; Write-Host \"OpenCPN exit code: $LASTEXITCODE\""
     }
   ]
 }

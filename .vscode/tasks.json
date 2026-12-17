@@ -1,0 +1,41 @@
+{
+  // Requires environment variables OCPN_ROOT and OCPN_PLUGIN_INSTALL_DIR (see settings.json).
+  // Tasks run cmake directly (no shell) and use VS Code's ${env:...} substitution,
+  // so no shell quoting or expansion is involved.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Configure plugin",
+      "type": "process",
+      "command": "cmake",
+      "args": [
+        "-S", ".",
+        "-B", "build",
+        "-DOCPN_ROOT=${env:OCPN_ROOT}",
+        "-DOCPN_PLUGIN_INSTALL_DIR=${env:OCPN_PLUGIN_INSTALL_DIR}",
+        "-DOCPN_CREATE_WXJSON_SHIM=ON"
+      ],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Build plugin",
+      "type": "process",
+      "command": "cmake",
+      "args": ["--build", "build", "--config", "Debug"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": "Configure plugin",
+      "problemMatcher": "$msCompile",
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "Install plugin",
+      "type": "process",
+      "command": "cmake",
+      "args": ["--install", "build", "--config", "Debug"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": "Build plugin",
+      "problemMatcher": []
+    }
+  ]
+}
