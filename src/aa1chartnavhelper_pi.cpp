@@ -46,6 +46,9 @@
 
 //byAA10152017:
 #include <wx/dcgraph.h>         // supplemental, for Mac
+#include <vector>
+#include <utility>
+#include <algorithm>
 //byAA10152017.
 
 void AA1ChartNavHelperLogMessage1(wxString s) { wxLogMessage(_T("AA1: ") + s); }
@@ -566,6 +569,18 @@ void myDrawCircle(wxDC* dc, int cx, int cy, int radius)
     
 }
 
+// utility method to hide differences between OpenGL and DC drawing:
+// returns the size of text in pixels, drawn with aFont (DC) or aTexFont (OpenGL)
+void myGetTextExtent(wxDC* dc, const wxString& text, int* width, int* height, wxFont& aFont, TexFont& aTexFont)
+{
+    *width = 0;
+    *height = 0;
+    if (dc)
+        dc->GetTextExtent(text, width, height, 0, 0, &aFont);
+    else
+        aTexFont.GetTextExtent(text, width, height);
+}
+
 // utility method to hide differences between OpenGL and DC drawing
 void myDrawText(wxDC* dc, const wxString& text, int cx, int cy, bool centered, wxFont& aFont, TexFont& aTexFont)
 {
@@ -993,44 +1008,61 @@ bool aa1chartnavhelper_pi::plotPaperChartComponents(wxDC *dc, PlugIn_ViewPort *v
  ** @param [w] MinorSpacing [float &] Minor distance between grid lines
  ** @return [void]
  */
+// Grid spacing table, from coarse (row 0) to fine (last row).
+// [0] view_scale ppm: the row is used while view_scale_ppm is below this value
+// [1] spacing between major grid lines in degrees
+// [2] spacing between minor grid lines in degrees
+// The spacings get smaller from row to row, so "one row up" is the next
+// coarser ruler (fewer ticks and labels).
+static const float kGridSpacingTable[][3] =
+{   {  0.0f,    90.0f,           30.0f    },
+    { .000001f, 45.0f,           15.0f    },
+    { .0002f,   30.0f,           10.0f    },
+    { .0003f,   10.0f,            2.0f    },
+    { .0008f,    5.0f,            1.0f    },
+    { .001f,     2.0f,           30.0f  / 60.0f },
+    { .003f,     1.0f,           20.0f  / 60.0f },
+    { .006f,     0.5f,           10.0f  / 60.0f },
+    { .03f,     15.0f  / 60.0f,   5.0f  / 60.0f },
+    { .01f,     10.0f  / 60.0f,   2.0f  / 60.0f },
+    { .06f,      5.0f  / 60.0f,   1.0f  / 60.0f },
+    { .1f,       2.0f  / 60.0f,   1.0f  / 60.0f },
+    { .4f,       1.0f  / 60.0f,   0.5f  / 60.0f },// we do not want "xx yy,zz" values, "xx yy,z" is adequat for manual charting
+    //{ .4f,       1.0f  / 60.0f,   1.0f  / 60.0f },
+    { .6f,       0.5f  / 60.0f,   0.1f  / 60.0f },// we do not want "xx yy,zz" values, "xx yy,z" is adequat for manual charting
+    //{ .6f,       1.0f  / 60.0f,   1.0f  / 60.0f },
+    { 1.0f,      0.2f  / 60.0f,   0.1f  / 60.0f },// we do not want "xx yy,zz" values, "xx yy,z" is adequat for manual charting
+    //{ 1.0f,      1.0f  / 60.0f,   1.0f  / 60.0f },
+    //{ 1e10f,     0.1f  / 60.0f,   0.05f / 60.0f } // we do not want "xx yy,zz" values, "xx yy,z" is adequat for manual charting
+    { 1e10f,     0.1f  / 60.0f,   0.1f  / 60.0f }
+};
+
+static const int kGridSpacingRows = (int)((sizeof kGridSpacingTable) / (sizeof *kGridSpacingTable));
+
+/** Row of kGridSpacingTable that the chart scale selects. */
+static int GridSpacingRowForScale( float view_scale_ppm )
+{
+    int tabi;
+    for( tabi = 0; tabi < kGridSpacingRows; tabi++ )
+        if( view_scale_ppm < kGridSpacingTable[tabi][0] )
+            break;
+    if( tabi >= kGridSpacingRows ) tabi = kGridSpacingRows - 1;
+    return tabi;
+}
+
+/** Major, minor and micro spacing (degrees) of a row of kGridSpacingTable. */
+static void GridSpacingForRow( int row, float& MajorSpacing, float& MinorSpacing, float& MicroSpacing )
+{
+    if( row < 0 ) row = 0;
+    if( row >= kGridSpacingRows ) row = kGridSpacingRows - 1;
+    MajorSpacing = kGridSpacingTable[row][1]; // major latitude distance
+    MinorSpacing = kGridSpacingTable[row][2]; // minor latitude distance
+    MicroSpacing = MinorSpacing / 5;
+}
+
 void CalcGridSpacing( float view_scale_ppm, float& MajorSpacing, float&MinorSpacing, float&MicroSpacing )
 {
-    // table for calculating the distance between the grids
-    // [0] view_scale ppm
-    // [1] spacing between major grid lines in degrees
-    // [2] spacing between minor grid lines in degrees
-    const float lltab[][3] =
-    {   {  0.0f,    90.0f,           30.0f    },
-        { .000001f, 45.0f,           15.0f    },
-        { .0002f,   30.0f,           10.0f    },
-        { .0003f,   10.0f,            2.0f    },
-        { .0008f,    5.0f,            1.0f    },
-        { .001f,     2.0f,           30.0f  / 60.0f },
-        { .003f,     1.0f,           20.0f  / 60.0f },
-        { .006f,     0.5f,           10.0f  / 60.0f },
-        { .03f,     15.0f  / 60.0f,   5.0f  / 60.0f },
-        { .01f,     10.0f  / 60.0f,   2.0f  / 60.0f },
-        { .06f,      5.0f  / 60.0f,   1.0f  / 60.0f },
-        { .1f,       2.0f  / 60.0f,   1.0f  / 60.0f },
-        { .4f,       1.0f  / 60.0f,   0.5f  / 60.0f },// we do not want "xx yy,zz" values, "xx yy,z" is adequat for manual charting
-        //{ .4f,       1.0f  / 60.0f,   1.0f  / 60.0f },
-        { .6f,       0.5f  / 60.0f,   0.1f  / 60.0f },// we do not want "xx yy,zz" values, "xx yy,z" is adequat for manual charting
-        //{ .6f,       1.0f  / 60.0f,   1.0f  / 60.0f },
-        { 1.0f,      0.2f  / 60.0f,   0.1f  / 60.0f },// we do not want "xx yy,zz" values, "xx yy,z" is adequat for manual charting
-        //{ 1.0f,      1.0f  / 60.0f,   1.0f  / 60.0f },
-        //{ 1e10f,     0.1f  / 60.0f,   0.05f / 60.0f } // we do not want "xx yy,zz" values, "xx yy,z" is adequat for manual charting
-        { 1e10f,     0.1f  / 60.0f,   0.1f  / 60.0f }
-    };
-    
-    unsigned int tabi;
-    for( tabi = 0; tabi < (sizeof lltab) / (sizeof *lltab); tabi++ )
-        if( view_scale_ppm < lltab[tabi][0] )
-            break;
-    MajorSpacing = lltab[tabi][1]; // major latitude distance
-    MinorSpacing = lltab[tabi][2]; // minor latitude distance
-    //MinorSpacing = MajorSpacing / 10;
-    MicroSpacing = MinorSpacing / 5;
-    return;
+    GridSpacingForRow( GridSpacingRowForScale( view_scale_ppm ), MajorSpacing, MinorSpacing, MicroSpacing );
 }
 /* @ChartCanvas::CalcGridText *************************************
  **
@@ -1080,17 +1112,6 @@ wxString CalcGridText( float latlon, float spacing, bool bPostfix )
     return ret;
 }
 
-/* @ChartCanvas::GridDraw *****************************************
- **
- ** Draws major and minor Lat/Lon Grid on the chart
- ** - distance between Grid-lm ines are calculated automatic
- ** - major grid lines will be across the whole chart window
- ** - minor grid lines will be 10 pixel at each edge of the chart window.
- **
- ** @param [w] dc [wxDC&] the wx drawing context
- **
- ** @return [void]
- ************************************************************************/
 /** True when a minor grid position is also a major grid position.
  *  The major loop already writes the label there; writing it again from the
  *  minor loop draws it twice, a few pixels apart (issue #1). Positions are
@@ -1104,6 +1125,89 @@ static bool isMajorGridPosition(double value, double majorSpacing, double minorS
     return fabs(steps - floor(steps + 0.5)) < tolerance;
 }
 
+/** True when any two neighbouring labels of one ruler would overlap if the
+ *  ruler were drawn with row `row` of kGridSpacingTable.
+ *  It computes every label of the ruler the way DrawRulers draws it: one label
+ *  per minor grid line, with the major text at major positions (issue #1).
+ *  latitude == true:  left ruler, labels stacked vertically (text height counts)
+ *  latitude == false: bottom ruler, labels side by side (text width counts)
+ *  Labels are drawn from their grid position to the right (or down), so a label
+ *  must end, plus a small gap, before the next grid position (issue #2).
+ */
+static bool RulerLabelsOverlap( wxDC* dc, PlugIn_ViewPort* vp, bool latitude, int row,
+                                double nlat, double slat, double wlon, double elon, double dlon,
+                                wxFont& aFont, TexFont& aTexFont )
+{
+    float major, minor, micro;
+    GridSpacingForRow( row, major, minor, micro );
+
+    int gap, unused;
+    myGetTextExtent( dc, _T(" "), &gap, &unused, aFont, aTexFont );   // one space between labels
+
+    const size_t kMaxLabels = 2000;   // far more than fit on a screen: treat as overlapping
+    std::vector< std::pair<int, int> > labels;   // (position along the ruler, size along the ruler)
+
+    if( latitude ) {
+        double lat = ceil( slat / minor ) * minor;
+        while( lat < nlat ) {
+            bool onMajor = isMajorGridPosition( lat, major, minor );
+            wxString st = CalcGridText( lat, onMajor ? major : minor, true );
+            wxPoint r;
+            GetCanvasPixLL( vp, &r, lat, ( elon + wlon ) / 2 );
+            int tw, th;
+            myGetTextExtent( dc, st, &tw, &th, aFont, aTexFont );
+            labels.push_back( std::make_pair( (int)r.y, th ) );
+            if( labels.size() > kMaxLabels ) return true;
+            lat = lat + minor;
+        }
+    } else {
+        double lon = ceil( wlon / minor ) * minor;
+        for( int i = 0, itermax = (int)( dlon / minor ); i <= itermax; i++ ) {
+            bool onMajor = isMajorGridPosition( lon, major, minor );
+            wxString st = CalcGridText( lon, onMajor ? major : minor, false );
+            wxPoint r;
+            GetCanvasPixLL( vp, &r, ( nlat + slat ) / 2, lon );
+            int tw, th;
+            myGetTextExtent( dc, st, &tw, &th, aFont, aTexFont );
+            labels.push_back( std::make_pair( (int)r.x, tw ) );
+            if( labels.size() > kMaxLabels ) return true;
+            lon = lon + minor;
+            if( lon > 180.0 ) lon = lon - 360.0;
+        }
+    }
+
+    std::sort( labels.begin(), labels.end() );
+    for( size_t i = 0; i + 1 < labels.size(); i++ ) {
+        if( labels[i].first + labels[i].second + gap > labels[i + 1].first )
+            return true;
+    }
+    return false;
+}
+
+/** Row of kGridSpacingTable to use for one ruler: the row the chart scale
+ *  selects, or the nearest coarser row whose labels do not overlap. The whole
+ *  ruler uses the same row, so labels are reduced evenly (issue #2).
+ */
+static int ChooseRulerSpacingRow( wxDC* dc, PlugIn_ViewPort* vp, bool latitude,
+                                  double nlat, double slat, double wlon, double elon, double dlon,
+                                  wxFont& aFont, TexFont& aTexFont )
+{
+    int row = GridSpacingRowForScale( vp->view_scale_ppm );
+    while( row > 0 && RulerLabelsOverlap( dc, vp, latitude, row, nlat, slat, wlon, elon, dlon, aFont, aTexFont ) )
+        row--;
+    return row;
+}
+/* @ChartCanvas::GridDraw *****************************************
+ **
+ ** Draws major and minor Lat/Lon Grid on the chart
+ ** - distance between Grid-lm ines are calculated automatic
+ ** - major grid lines will be across the whole chart window
+ ** - minor grid lines will be 10 pixel at each edge of the chart window.
+ **
+ ** @param [w] dc [wxDC&] the wx drawing context
+ **
+ ** @return [void]
+ ************************************************************************/
 void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
 {
     //if ( fabs( vp->rotation ) < 1e-5 )
@@ -1145,8 +1249,9 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
     {
         dlon = dlon + 360.0;
     }
-    // calculate distance between latitude grid lines
-    CalcGridSpacing( vp->view_scale_ppm, gridlatMajor, gridlatMinor, gridlatMicro );
+    // calculate distance between latitude grid lines (coarser if the labels would overlap, issue #2)
+    GridSpacingForRow( ChooseRulerSpacingRow( dc, vp, true, nlat, slat, wlon, elon, dlon, aFont, aTexFont ),
+                       gridlatMajor, gridlatMinor, gridlatMicro );
     
     // calculate position of first major latitude grid line
     lat = ceil( slat / gridlatMajor ) * gridlatMajor;
@@ -1210,8 +1315,9 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
         }
     }
     
-    // calculate distance between grid lines
-    CalcGridSpacing( vp->view_scale_ppm, gridlonMajor, gridlonMinor, gridlonMicro );
+    // calculate distance between longitude grid lines (coarser if the labels would overlap, issue #2)
+    GridSpacingForRow( ChooseRulerSpacingRow( dc, vp, false, nlat, slat, wlon, elon, dlon, aFont, aTexFont ),
+                       gridlonMajor, gridlonMinor, gridlonMicro );
     
     // calculate position of first major latitude grid line
     lon = ceil( wlon / gridlonMajor ) * gridlonMajor;

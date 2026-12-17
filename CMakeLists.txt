@@ -12,6 +12,7 @@ set(TITLE_NAME       AA1ChartNavHelper)
 set(CPACK_PACKAGE_CONTACT "Andras Andras")
 set(VERSION_MAJOR    "1")
 set(VERSION_MINOR    "6")
+set(VERSION_PATCH    "1")    # third part of the package version, for example 1.6.1
 
 # OpenCPN plugin API headers (and, for Windows, the opencpn.exe export list) for
 # the official OpenCPN 5.14.2 release, kept in the repository.
@@ -379,7 +380,7 @@ set(PKG_API_VERSION "${_api_major}.${_api_minor}")
 # pass it with commas, PackagePlugin.cmake turns them back into semicolons.
 string(REPLACE ";" "," _pkg_target_arch_arg "${OCPN_PKG_TARGET_ARCH}")
 
-set(PKG_VERSION  "${VERSION_MAJOR}.${VERSION_MINOR}.0")
+set(PKG_VERSION  "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}")
 set(PKG_NAME     "${PACKAGE_NAME}-${PKG_VERSION}-${OCPN_PKG_TARGET}-${OCPN_PKG_TARGET_VERSION}")
 set(PKG_ROOT     "${CMAKE_CURRENT_BINARY_DIR}/packages")
 
