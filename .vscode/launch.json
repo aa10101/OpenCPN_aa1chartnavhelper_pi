@@ -27,6 +27,26 @@
       "preLaunchTask": "Install plugin",
       "cwd": "${env:OCPN_ROOT}/build/install",
       "command": "& '${env:OCPN_ROOT}/build/install/opencpn.exe'; Write-Host \"OpenCPN exit code: $LASTEXITCODE\""
+    },
+    {
+      "name": "4. Build release package",
+      "type": "node-terminal",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "command": "cmake -S . -B build '-DOCPN_ROOT=${env:OCPN_ROOT}' '-DOCPN_PLUGIN_INSTALL_DIR=${env:OCPN_PLUGIN_INSTALL_DIR}' -DOCPN_CREATE_WXJSON_SHIM=ON; if ($?) { cmake --build build --target build-packages }"
+    },
+    {
+      "name": "5. Run OpenCPN Release (no build, no install)",
+      // Runs the Release OpenCPN from build/install-release, created once with:
+      //   cmake --install <OCPN_ROOT>/build --config Release --prefix <OCPN_ROOT>/build/install-release
+      // -p (portable) keeps its config, log and plugins inside that folder, so it never
+      // sees the Debug plugin in %LOCALAPPDATA%\opencpn\plugins (it would delete it as
+      // incompatible). To test a release package, import build/packages/*.tar.gz with
+      // Options > Plugins > "Import plugin..." in this OpenCPN.
+      "type": "node-terminal",
+      "request": "launch",
+      "cwd": "${env:OCPN_ROOT}/build/install-release",
+      "command": "& '${env:OCPN_ROOT}/build/install-release/opencpn.exe' -p; Write-Host \"OpenCPN exit code: $LASTEXITCODE\""
     }
   ]
 }

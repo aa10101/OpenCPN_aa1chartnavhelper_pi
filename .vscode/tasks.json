@@ -36,6 +36,15 @@
       "options": { "cwd": "${workspaceFolder}" },
       "dependsOn": "Build plugin",
       "problemMatcher": []
+    },
+    {
+      "label": "Build packages",
+      "type": "process",
+      "command": "cmake",
+      "args": ["--build", "build", "--target", "build-packages"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": "Configure plugin",
+      "problemMatcher": "$msCompile"
     }
   ]
 }
