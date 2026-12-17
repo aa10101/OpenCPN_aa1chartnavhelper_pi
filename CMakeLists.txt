@@ -1,6 +1,6 @@
 ##---------------------------------------------------------------------------
 ## Author:      Andras Andras
-## Updated:     2026-12-16  out-of-tree Windows build against local OpenCPN SDK
+## Updated:     2026-12-16  out-of-tree Windows build against an OpenCPN SDK tree
 ##---------------------------------------------------------------------------
 
 cmake_minimum_required(VERSION 3.15)
@@ -9,28 +9,44 @@ project(aa1chartnavhelper_pi)
 set(PACKAGE_NAME     aa1chartnavhelper_pi)
 set(VERBOSE_NAME     Aa1ChartNavHelper)
 set(TITLE_NAME       AA1ChartNavHelper)
+set(CPACK_PACKAGE_CONTACT "Andras Andras")
 set(VERSION_MAJOR    "1")
 set(VERSION_MINOR    "1")
 
 # ---------------------------------------------------------------------------
-# Paths to the already-built OpenCPN SDK tree at c:\MyTree\Projects\OpenCPN2
+# External locations (pass with -D on the cmake command line)
+#
+#   OCPN_ROOT                 (required) Root of the already-built OpenCPN tree
+#   OCPN_PLUGIN_INSTALL_DIR   (required) Folder OpenCPN loads plugins from
+#   WX_ROOT                   (optional) wxWidgets tree
+#                             default: <OCPN_ROOT>/cache/wxWidgets-3.3.4
+#   OCPN_BUILD_CONFIG         (optional) OpenCPN build config holding opencpn.lib
+#                             default: Debug
 # ---------------------------------------------------------------------------
-set(OCPN_ROOT        "C:/MyTree/Projects/OpenCPN2")
+set(OCPN_ROOT "" CACHE PATH "Root of the built OpenCPN tree")
+set(OCPN_PLUGIN_INSTALL_DIR "" CACHE PATH "OpenCPN plugin install folder")
+set(OCPN_BUILD_CONFIG "Debug" CACHE STRING "OpenCPN build config containing opencpn.lib")
+
+if(NOT OCPN_ROOT)
+  message(FATAL_ERROR "OCPN_ROOT is not set. Pass -DOCPN_ROOT=<path to built OpenCPN tree>")
+endif()
+if(NOT OCPN_PLUGIN_INSTALL_DIR)
+  message(FATAL_ERROR "OCPN_PLUGIN_INSTALL_DIR is not set. Pass -DOCPN_PLUGIN_INSTALL_DIR=<OpenCPN plugins folder>")
+endif()
+
+set(WX_ROOT "${OCPN_ROOT}/cache/wxWidgets-3.3.4" CACHE PATH "wxWidgets tree")
+
 set(OCPN_INCLUDE     "${OCPN_ROOT}/include")
 set(OCPN_BUILD_INC   "${OCPN_ROOT}/build/include")
 set(OCPN_MODEL_INC   "${OCPN_ROOT}/model/include")
-set(OCPN_LIB         "${OCPN_ROOT}/build/Debug/opencpn.lib")
+set(OCPN_LIB         "${OCPN_ROOT}/build/${OCPN_BUILD_CONFIG}/opencpn.lib")
 
-set(WX_ROOT          "${OCPN_ROOT}/cache/wxWidgets-3.3.4")
 set(WX_LIB           "${WX_ROOT}/lib/vc14x_x64_dll")
 set(WX_INC           "${WX_ROOT}/include")
 set(WX_SETUP_INC     "${WX_LIB}/mswud")     # Debug Unicode DLL setup.h location
 
 set(GLEW_INC         "${OCPN_ROOT}/cache/buildwin/include/glew")
 set(GLEW_LIB         "${OCPN_ROOT}/cache/buildwin/glew32.lib")
-
-set(OCPN_PLUGIN_INSTALL_DIR  "C:/Users/aandr/AppData/Local/opencpn/plugins")
-
 # ---------------------------------------------------------------------------
 # Version header  (cmake/version.h.in -> build/include/version.h)
 # ---------------------------------------------------------------------------
