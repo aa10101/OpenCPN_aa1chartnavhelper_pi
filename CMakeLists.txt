@@ -12,7 +12,7 @@ set(TITLE_NAME       AA1ChartNavHelper)
 set(CPACK_PACKAGE_CONTACT "Andras Andras")
 set(VERSION_MAJOR    "1")
 set(VERSION_MINOR    "6")
-set(VERSION_PATCH    "1")    # third part of the package version, for example 1.6.1
+set(VERSION_PATCH    "2")    # third part of the package version, for example 1.6.1
 
 # OpenCPN plugin API headers (and, for Windows, the opencpn.exe export list) for
 # the official OpenCPN 5.14.2 release, kept in the repository.

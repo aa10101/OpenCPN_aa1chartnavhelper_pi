@@ -1013,28 +1013,29 @@ bool aa1chartnavhelper_pi::plotPaperChartComponents(wxDC *dc, PlugIn_ViewPort *v
 // [1] spacing between major grid lines in degrees
 // [2] spacing between minor grid lines in degrees
 // The spacings get smaller from row to row, so "one row up" is the next
-// coarser ruler (fewer ticks and labels).
-static const float kGridSpacingTable[][3] =
-{   {  0.0f,    90.0f,           30.0f    },
-    { .000001f, 45.0f,           15.0f    },
-    { .0002f,   30.0f,           10.0f    },
-    { .0003f,   10.0f,            2.0f    },
-    { .0008f,    5.0f,            1.0f    },
-    { .001f,     2.0f,           30.0f  / 60.0f },
-    { .003f,     1.0f,           20.0f  / 60.0f },
-    { .006f,     0.5f,           10.0f  / 60.0f },
-    { .03f,     15.0f  / 60.0f,   5.0f  / 60.0f },
-    { .01f,     10.0f  / 60.0f,   2.0f  / 60.0f },
-    { .06f,      5.0f  / 60.0f,   1.0f  / 60.0f },
-    { .1f,       2.0f  / 60.0f,   1.0f  / 60.0f },
-    { .4f,       1.0f  / 60.0f,   0.5f  / 60.0f },// we do not want "xx yy,zz" values, "xx yy,z" is adequat for manual charting
-    //{ .4f,       1.0f  / 60.0f,   1.0f  / 60.0f },
-    { .6f,       0.5f  / 60.0f,   0.1f  / 60.0f },// we do not want "xx yy,zz" values, "xx yy,z" is adequat for manual charting
-    //{ .6f,       1.0f  / 60.0f,   1.0f  / 60.0f },
-    { 1.0f,      0.2f  / 60.0f,   0.1f  / 60.0f },// we do not want "xx yy,zz" values, "xx yy,z" is adequat for manual charting
-    //{ 1.0f,      1.0f  / 60.0f,   1.0f  / 60.0f },
-    //{ 1e10f,     0.1f  / 60.0f,   0.05f / 60.0f } // we do not want "xx yy,zz" values, "xx yy,z" is adequat for manual charting
-    { 1e10f,     0.1f  / 60.0f,   0.1f  / 60.0f }
+// coarser ruler (fewer ticks and labels). Values are double so that grid
+// positions computed as index * spacing are exact enough to share pixels (issue #3).
+static const double kGridSpacingTable[][3] =
+{   {  0.0,    90.0,           30.0    },
+    { .000001, 45.0,           15.0    },
+    { .0002,   30.0,           10.0    },
+    { .0003,   10.0,            2.0    },
+    { .0008,    5.0,            1.0    },
+    { .001,     2.0,           30.0  / 60.0 },
+    { .003,     1.0,           20.0  / 60.0 },
+    { .006,     0.5,           10.0  / 60.0 },
+    { .03,     15.0  / 60.0,   5.0  / 60.0 },
+    { .01,     10.0  / 60.0,   2.0  / 60.0 },
+    { .06,      5.0  / 60.0,   1.0  / 60.0 },
+    { .1,       2.0  / 60.0,   1.0  / 60.0 },
+    { .4,       1.0  / 60.0,   0.5  / 60.0 },// we do not want "xx yy,zz" values, "xx yy,z" is adequat for manual charting
+    //{ .4,       1.0  / 60.0,   1.0  / 60.0 },
+    { .6,       0.5  / 60.0,   0.1  / 60.0 },// we do not want "xx yy,zz" values, "xx yy,z" is adequat for manual charting
+    //{ .6,       1.0  / 60.0,   1.0  / 60.0 },
+    { 1.0,      0.2  / 60.0,   0.1  / 60.0 },// we do not want "xx yy,zz" values, "xx yy,z" is adequat for manual charting
+    //{ 1.0,      1.0  / 60.0,   1.0  / 60.0 },
+    //{ 1e10,     0.1  / 60.0,   0.05 / 60.0 } // we do not want "xx yy,zz" values, "xx yy,z" is adequat for manual charting
+    { 1e10,     0.1  / 60.0,   0.1  / 60.0 }
 };
 
 static const int kGridSpacingRows = (int)((sizeof kGridSpacingTable) / (sizeof *kGridSpacingTable));
@@ -1051,7 +1052,7 @@ static int GridSpacingRowForScale( float view_scale_ppm )
 }
 
 /** Major, minor and micro spacing (degrees) of a row of kGridSpacingTable. */
-static void GridSpacingForRow( int row, float& MajorSpacing, float& MinorSpacing, float& MicroSpacing )
+static void GridSpacingForRow( int row, double& MajorSpacing, double& MinorSpacing, double& MicroSpacing )
 {
     if( row < 0 ) row = 0;
     if( row >= kGridSpacingRows ) row = kGridSpacingRows - 1;
@@ -1060,7 +1061,7 @@ static void GridSpacingForRow( int row, float& MajorSpacing, float& MinorSpacing
     MicroSpacing = MinorSpacing / 5;
 }
 
-void CalcGridSpacing( float view_scale_ppm, float& MajorSpacing, float&MinorSpacing, float&MicroSpacing )
+void CalcGridSpacing( float view_scale_ppm, double& MajorSpacing, double& MinorSpacing, double& MicroSpacing )
 {
     GridSpacingForRow( GridSpacingRowForScale( view_scale_ppm ), MajorSpacing, MinorSpacing, MicroSpacing );
 }
@@ -1138,7 +1139,7 @@ static bool RulerLabelsOverlap( wxDC* dc, PlugIn_ViewPort* vp, bool latitude, in
                                 double nlat, double slat, double wlon, double elon, double dlon,
                                 wxFont& aFont, TexFont& aTexFont )
 {
-    float major, minor, micro;
+    double major, minor, micro;
     GridSpacingForRow( row, major, minor, micro );
 
     int gap, unused;
@@ -1148,7 +1149,9 @@ static bool RulerLabelsOverlap( wxDC* dc, PlugIn_ViewPort* vp, bool latitude, in
     std::vector< std::pair<int, int> > labels;   // (position along the ruler, size along the ruler)
 
     if( latitude ) {
-        double lat = ceil( slat / minor ) * minor;
+        // same positions as DrawRulers: index * spacing (issue #3)
+        int k = (int)ceil( slat / minor );
+        double lat = k * minor;
         while( lat < nlat ) {
             bool onMajor = isMajorGridPosition( lat, major, minor );
             wxString st = CalcGridText( lat, onMajor ? major : minor, true );
@@ -1158,11 +1161,14 @@ static bool RulerLabelsOverlap( wxDC* dc, PlugIn_ViewPort* vp, bool latitude, in
             myGetTextExtent( dc, st, &tw, &th, aFont, aTexFont );
             labels.push_back( std::make_pair( (int)r.y, th ) );
             if( labels.size() > kMaxLabels ) return true;
-            lat = lat + minor;
+            k++;
+            lat = k * minor;
         }
     } else {
-        double lon = ceil( wlon / minor ) * minor;
+        int k0 = (int)ceil( wlon / minor );
         for( int i = 0, itermax = (int)( dlon / minor ); i <= itermax; i++ ) {
+            double lon = ( k0 + i ) * minor;
+            if( lon > 180.0 ) lon = lon - 360.0;
             bool onMajor = isMajorGridPosition( lon, major, minor );
             wxString st = CalcGridText( lon, onMajor ? major : minor, false );
             wxPoint r;
@@ -1171,8 +1177,6 @@ static bool RulerLabelsOverlap( wxDC* dc, PlugIn_ViewPort* vp, bool latitude, in
             myGetTextExtent( dc, st, &tw, &th, aFont, aTexFont );
             labels.push_back( std::make_pair( (int)r.x, tw ) );
             if( labels.size() > kMaxLabels ) return true;
-            lon = lon + minor;
-            if( lon > 180.0 ) lon = lon - 360.0;
         }
     }
 
@@ -1218,9 +1222,13 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
     const int rulerLabelHeight = wxRound(RULER_LEBEL_HIGHT * m_textScale);
 
     double nlat, elon, slat, wlon;
-    float lat, lon;
-    float dlat, dlon;
-    float gridlatMajor, gridlatMinor, gridlatMicro, gridlonMajor, gridlonMinor, gridlonMicro;
+    // Grid positions are computed as index * spacing in double, never by adding
+    // the spacing up, so a major and the matching minor position fall on the same
+    // pixel (issue #3).
+    double lat, lon;
+    double dlat, dlon;
+    double gridlatMajor, gridlatMinor, gridlatMicro, gridlonMajor, gridlonMinor, gridlonMicro;
+    int k, k0;
     wxCoord w, h;
 
     wxColour cl;
@@ -1254,7 +1262,8 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
                        gridlatMajor, gridlatMinor, gridlatMicro );
     
     // calculate position of first major latitude grid line
-    lat = ceil( slat / gridlatMajor ) * gridlatMajor;
+    k = (int)ceil( slat / gridlatMajor );
+    lat = k * gridlatMajor;
     
     // Draw Major latitude grid lines and text
     while( lat < nlat ) {
@@ -1266,13 +1275,13 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
         myDrawLine(dc, w, r.y, w - RULER_WIDTH_SMALL*2, r.y);                             // draw grid line
         //dc->DrawText( st, 0, r.y ); // draw text
         myDrawText(dc, st, 0, r.y, false, aFont, aTexFont);
-        lat = lat + gridlatMajor;
-        
-        if( fabs( lat - wxRound( lat ) ) < 1e-5 ) lat = wxRound( lat );
+        k++;
+        lat = k * gridlatMajor;
     }
     
     // calculate position of first minor latitude grid line
-    lat = ceil( slat / gridlatMinor ) * gridlatMinor;
+    k = (int)ceil( slat / gridlatMinor );
+    lat = k * gridlatMinor;
     int minor_count = 0;
     
     // Draw minor latitude grid lines
@@ -1287,7 +1296,8 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
         // the major loop already labelled major positions (issue #1)
         if (!isMajorGridPosition(lat, gridlatMajor, gridlatMinor))
             myDrawText(dc, st, 0, r.y, false, aFont, aTexFont);
-        lat = lat + gridlatMinor;
+        k++;
+        lat = k * gridlatMinor;
         
         minor_count++;
     }
@@ -1301,8 +1311,9 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
     
     if (draw_micro)
     {
-        // calculate position of first minor latitude grid line
-        lat = ceil( slat / gridlatMicro ) * gridlatMicro;
+        // calculate position of first micro latitude grid line
+        k = (int)ceil( slat / gridlatMicro );
+        lat = k * gridlatMicro;
         
         // Draw minor latitude grid lines
         while( lat < nlat ) {
@@ -1311,7 +1322,8 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
             //GetCanvasPointPix( lat, ( elon + wlon ) / 2, &r );
             myDrawLine(dc, 0, r.y, RULER_WIDTH_MICRO, r.y );
             myDrawLine(dc, w - RULER_WIDTH_MICRO, r.y, w, r.y );
-            lat = lat + gridlatMicro;
+            k++;
+            lat = k * gridlatMicro;
         }
     }
     
@@ -1319,11 +1331,15 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
     GridSpacingForRow( ChooseRulerSpacingRow( dc, vp, false, nlat, slat, wlon, elon, dlon, aFont, aTexFont ),
                        gridlonMajor, gridlonMinor, gridlonMicro );
     
-    // calculate position of first major latitude grid line
-    lon = ceil( wlon / gridlonMajor ) * gridlonMajor;
+    // index of the first major longitude grid line
+    k0 = (int)ceil( wlon / gridlonMajor );
     
     // draw major longitude grid lines
     for( int i = 0, itermax = (int) ( dlon / gridlonMajor ); i <= itermax; i++ ) {
+        lon = ( k0 + i ) * gridlonMajor;
+        if( lon > 180.0 ) {
+            lon = lon - 360.0;
+        }
         wxPoint r;
         wxString st = CalcGridText( lon, gridlonMajor, false );
         GetCanvasPixLL(vp, &r,( nlat + slat ) / 2, lon);
@@ -1333,20 +1349,16 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
         myDrawLine(dc, r.x, h - rulerDeltaFromBottom - RULER_WIDTH_SMALL*2, r.x, h - rulerDeltaFromBottom );
         //dc->DrawText( st, r.x, h - rulerDeltaFromBottom - rulerLabelHeight);
         myDrawText(dc, st, r.x, h - rulerDeltaFromBottom - rulerLabelHeight, false, aFont, aTexFont);
-
-        lon = lon + gridlonMajor;
+    }
+    
+    // index of the first minor longitude grid line
+    k0 = (int)ceil( wlon / gridlonMinor );
+    // draw minor longitude grid lines
+    for( int i = 0, itermax = (int) ( dlon / gridlonMinor ); i <= itermax; i++ ) {
+        lon = ( k0 + i ) * gridlonMinor;
         if( lon > 180.0 ) {
             lon = lon - 360.0;
         }
-        
-        if( fabs( lon - wxRound( lon ) ) < 1e-5 ) lon = wxRound( lon );
-        
-    }
-    
-    // calculate position of first minor longitude grid line
-    lon = ceil( wlon / gridlonMinor ) * gridlonMinor;
-    // draw minor longitude grid lines
-    for( int i = 0, itermax = (int) ( dlon / gridlonMinor ); i <= itermax; i++ ) {
         wxPoint r;
         wxString st = CalcGridText( lon, gridlonMinor, false );
         GetCanvasPixLL(vp, &r,( nlat + slat ) / 2, lon);
@@ -1358,29 +1370,24 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
         // the major loop already labelled major positions (issue #1)
         if (!isMajorGridPosition(lon, gridlonMajor, gridlonMinor))
             myDrawText(dc, st, r.x, h - rulerDeltaFromBottom - rulerLabelHeight, false, aFont, aTexFont);
-
-        lon = lon + gridlonMinor;
-        if( lon > 180.0 ) {
-            lon = lon - 360.0;
-        }
     }
 
     if (draw_micro)
     {
-        // calculate position of first minor longitude grid line
-        lon = ceil( wlon / gridlonMicro ) * gridlonMicro;
-        // draw minor longitude grid lines
+        // index of the first micro longitude grid line
+        k0 = (int)ceil( wlon / gridlonMicro );
+        // draw micro longitude grid lines
         for( int i = 0, itermax = (int) ( dlon / gridlonMicro ); i <= itermax; i++ ) {
+            lon = ( k0 + i ) * gridlonMicro;
+            if( lon > 180.0 ) {
+                lon = lon - 360.0;
+            }
             wxPoint r;
             GetCanvasPixLL(vp, &r,( nlat + slat ) / 2, lon);
             //GetCanvasPointPix( ( nlat + slat ) / 2, lon, &r );
             r.y = r.y - rulerDeltaFromBottom;
             myDrawLine(dc, r.x, 0, r.x, RULER_WIDTH_MICRO);
             myDrawLine(dc, r.x, h - rulerDeltaFromBottom - RULER_WIDTH_MICRO, r.x, h - rulerDeltaFromBottom );
-            lon = lon + gridlonMicro;
-            if( lon > 180.0 ) {
-                lon = lon - 360.0;
-            }
         }
     }
 
