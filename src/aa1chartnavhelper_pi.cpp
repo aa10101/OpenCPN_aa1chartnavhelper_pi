@@ -127,6 +127,8 @@ int aa1chartnavhelper_pi::Init(void)
 
     //byAA10182017:
     m_useDefaultMagVar = false;
+    m_roseScale = 1.0;
+    m_textScale = 1.0;
     m_year_for_MagVar = 2002;
     m_config_default__magVarYdelta = -15.25; //USPS training material default (equivalent with: 15.15 W)
     //byAA10182017.
@@ -655,7 +657,8 @@ void drawInfoText(wxDC* dc,
                   int cx, int cy,
                   int l_angle, int lr_angle, int radius, int startangle, double magVar,
                   wxFont& aFont, TexFont& aTexFont,
-                  const wxString& line1, const wxString& line2, const wxString& line3)
+                  const wxString& line1, const wxString& line2, const wxString& line3,
+                  double roseScale)
 {
     if(dc)
     {
@@ -701,9 +704,9 @@ void drawInfoText(wxDC* dc,
             aTexFont.GetTextExtent( line2, &width2, &height2);
             aTexFont.GetTextExtent( line3, &width3, &height3);
 
-            double line1_y_delta = -radius +25;
-            double line2_y_delta = line1_y_delta + height1 + 5;
-            double line3_y_delta = -line1_y_delta -25;
+            double line1_y_delta = -radius + 25 * roseScale;
+            double line2_y_delta = line1_y_delta + height1 + 5 * roseScale;
+            double line3_y_delta = -line1_y_delta - 25 * roseScale;
 
             glTranslatef(cx, cy, 0);
 
@@ -733,10 +736,13 @@ void aa1chartnavhelper_pi::DrawCompassRoseTicks(wxDC* dc, int cx, int cy, int ra
     wxPoint pt, pt_tick_s, pt_tick_e;
     wxString Value;
     //int width, height;
-    int tick_len = SMALL_TICK_LEN;
+    const int small_tick_len = RoseS(SMALL_TICK_LEN);
+    const int med_tick_len = RoseS(MED_TICK_LEN);
+    const int big_tick_len = RoseS(BIG_TICK_LEN);
+    int tick_len = small_tick_len;
     
     TexFont aTexFont;
-    wxFont aFont( 10, wxFONTFAMILY_DEFAULT, wxFONTSTYLE_ITALIC, wxFONTWEIGHT_NORMAL );
+    wxFont aFont( TextPt(10), wxFONTFAMILY_DEFAULT, wxFONTSTYLE_ITALIC, wxFONTWEIGHT_NORMAL );
     mySetFont(dc, aFont, aTexFont);
     
     wxColour cl;
@@ -757,17 +763,17 @@ void aa1chartnavhelper_pi::DrawCompassRoseTicks(wxDC* dc, int cx, int cy, int ra
         bool showlabels_i = false;
         if ((lr_angle % 10) == 0)
         {
-            tick_len = BIG_TICK_LEN;
+            tick_len = big_tick_len;
         }
         else
         {
             if ((lr_angle % 5) == 0)
             {
-                tick_len = MED_TICK_LEN;
+                tick_len = med_tick_len;
             }
             else
             {
-                tick_len = SMALL_TICK_LEN;
+                tick_len = small_tick_len;
             }
         }
         
@@ -786,7 +792,7 @@ void aa1chartnavhelper_pi::DrawCompassRoseTicks(wxDC* dc, int cx, int cy, int ra
             if ((lr_angle == 0) || (lr_angle == 90) || (lr_angle == 180) || (lr_angle == 270) || (lr_angle == 360))
             {
                 extra_tick_s = 0;
-                extra_tick_e = 10;
+                extra_tick_e = RoseS(10);
             }
             if ((lr_angle == 0) || (lr_angle == 360) || (lr_angle == 180) )
             {
@@ -798,7 +804,7 @@ void aa1chartnavhelper_pi::DrawCompassRoseTicks(wxDC* dc, int cx, int cy, int ra
                 drawInfoText(dc, cx, cy,
                              l_angle, lr_angle, radius, startangle, magVar,
                              aFont, aTexFont,
-                             line1, line2, line3);
+                             line1, line2, line3, m_roseScale);
             }
         }
         
@@ -835,7 +841,7 @@ void aa1chartnavhelper_pi::DrawCompassRoseTicks(wxDC* dc, int cx, int cy, int ra
     //draw center cross
     if (markAt90)
     {
-        int cross_len = 10;
+        int cross_len = RoseS(10);
         
         long double angleforcross = 0;
         pt_tick_s.x = cx + (cross_len) * cos(deg2rad(angleforcross + magVar));
@@ -859,7 +865,7 @@ void aa1chartnavhelper_pi::DrawCompassRoseTicks(wxDC* dc, int cx, int cy, int ra
 
         //extra lines
         int small_radius = radius/2;
-        int large_radius = radius-20;
+        int large_radius = radius - RoseS(20);
         
         for (int l_angleforextraline = 0 - ANGLE_OFFSET;
              l_angleforextraline < 360 - ANGLE_OFFSET;
@@ -899,7 +905,7 @@ void aa1chartnavhelper_pi::getCompassRoseCenter(wxDC *dc, PlugIn_ViewPort *vp, i
     {
     	if (m_moving_with_mouse_click || m_moving_with_mouse_click_just_finihed_moving)
     	{
-            int move_boundary = 100;
+            int move_boundary = RoseS(100);
     		if (m_preffered_compass_rose_cx < move_boundary)
     		{
     			m_preffered_compass_rose_cx = move_boundary;
@@ -959,8 +965,8 @@ bool aa1chartnavhelper_pi::plotPaperChartComponents(wxDC *dc, PlugIn_ViewPort *v
     getVariationForLatLon(c_lat, c_lon, magVar, magVarYdelta);
     
     //DrawCompassRose(dc, cx,cy,80,angle+magVar, true);
-    DrawCompassRoseTicks(dc, cx,cy,160+40,angle, true, 0, 0, false);
-    DrawCompassRoseTicks(dc, cx,cy,125+40,angle, true, magVar, magVarYdelta, true);
+    DrawCompassRoseTicks(dc, cx,cy,RoseS(160+40),angle, true, 0, 0, false);
+    DrawCompassRoseTicks(dc, cx,cy,RoseS(125+40),angle, true, magVar, magVarYdelta, true);
     
     //draw the rulers
     DrawRulers(dc, vp);
@@ -1087,6 +1093,9 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
     //if ( fabs( vp->rotation ) < 1e-5 )
     //    return;
     TexFont aTexFont;
+    // ruler label placement follows the text scale so larger text does not overlap the ticks
+    const int rulerDeltaFromBottom = wxRound(RULER_DELTA_FROM_BOTTOM * m_textScale);
+    const int rulerLabelHeight = wxRound(RULER_LEBEL_HIGHT * m_textScale);
 
     double nlat, elon, slat, wlon;
     float lat, lon;
@@ -1102,7 +1111,7 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
     mySetTextForground(dc, cl);
     mySetBrush(dc, *wxTRANSPARENT_BRUSH);
     
-    wxFont aFont( 8, wxFONTFAMILY_DEFAULT, wxFONTSTYLE_ITALIC, wxFONTWEIGHT_NORMAL );
+    wxFont aFont( TextPt(8), wxFONTFAMILY_DEFAULT, wxFONTSTYLE_ITALIC, wxFONTWEIGHT_NORMAL );
     mySetFont(dc, aFont, aTexFont);
     
     wxPoint minC, maxC;
@@ -1195,11 +1204,11 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
         wxString st = CalcGridText( lon, gridlonMajor, false );
         GetCanvasPixLL(vp, &r,( nlat + slat ) / 2, lon);
         //GetCanvasPointPix( ( nlat + slat ) / 2, lon, &r );
-        r.y = r.y - RULER_DELTA_FROM_BOTTOM;
-        myDrawLine(dc, r.x, 0, r.x, 0 -1*(- RULER_DELTA_FROM_BOTTOM - RULER_WIDTH_SMALL*2));
-        myDrawLine(dc, r.x, h - RULER_DELTA_FROM_BOTTOM - RULER_WIDTH_SMALL*2, r.x, h - RULER_DELTA_FROM_BOTTOM );
-        //dc->DrawText( st, r.x, h - RULER_DELTA_FROM_BOTTOM - RULER_LEBEL_HIGHT);
-        myDrawText(dc, st, r.x, h - RULER_DELTA_FROM_BOTTOM - RULER_LEBEL_HIGHT, false, aFont, aTexFont);
+        r.y = r.y - rulerDeltaFromBottom;
+        myDrawLine(dc, r.x, 0, r.x, 0 -1*(- rulerDeltaFromBottom - RULER_WIDTH_SMALL*2));
+        myDrawLine(dc, r.x, h - rulerDeltaFromBottom - RULER_WIDTH_SMALL*2, r.x, h - rulerDeltaFromBottom );
+        //dc->DrawText( st, r.x, h - rulerDeltaFromBottom - rulerLabelHeight);
+        myDrawText(dc, st, r.x, h - rulerDeltaFromBottom - rulerLabelHeight, false, aFont, aTexFont);
 
         lon = lon + gridlonMajor;
         if( lon > 180.0 ) {
@@ -1218,11 +1227,11 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
         wxString st = CalcGridText( lon, gridlonMinor, false );
         GetCanvasPixLL(vp, &r,( nlat + slat ) / 2, lon);
         //GetCanvasPointPix( ( nlat + slat ) / 2, lon, &r );
-        r.y = r.y - RULER_DELTA_FROM_BOTTOM;
+        r.y = r.y - rulerDeltaFromBottom;
         myDrawLine(dc, r.x, 0, r.x, RULER_WIDTH_SMALL);
-        myDrawLine(dc, r.x, h - RULER_DELTA_FROM_BOTTOM - RULER_WIDTH_SMALL, r.x, h - RULER_DELTA_FROM_BOTTOM );
-        //dc->DrawText( st, r.x, h - RULER_DELTA_FROM_BOTTOM - RULER_LEBEL_HIGHT);
-        myDrawText(dc, st, r.x, h - RULER_DELTA_FROM_BOTTOM - RULER_LEBEL_HIGHT, false, aFont, aTexFont);
+        myDrawLine(dc, r.x, h - rulerDeltaFromBottom - RULER_WIDTH_SMALL, r.x, h - rulerDeltaFromBottom );
+        //dc->DrawText( st, r.x, h - rulerDeltaFromBottom - rulerLabelHeight);
+        myDrawText(dc, st, r.x, h - rulerDeltaFromBottom - rulerLabelHeight, false, aFont, aTexFont);
 
         lon = lon + gridlonMinor;
         if( lon > 180.0 ) {
@@ -1239,9 +1248,9 @@ void aa1chartnavhelper_pi::DrawRulers(wxDC *dc, PlugIn_ViewPort *vp)
             wxPoint r;
             GetCanvasPixLL(vp, &r,( nlat + slat ) / 2, lon);
             //GetCanvasPointPix( ( nlat + slat ) / 2, lon, &r );
-            r.y = r.y - RULER_DELTA_FROM_BOTTOM;
+            r.y = r.y - rulerDeltaFromBottom;
             myDrawLine(dc, r.x, 0, r.x, RULER_WIDTH_MICRO);
-            myDrawLine(dc, r.x, h - RULER_DELTA_FROM_BOTTOM - RULER_WIDTH_MICRO, r.x, h - RULER_DELTA_FROM_BOTTOM );
+            myDrawLine(dc, r.x, h - rulerDeltaFromBottom - RULER_WIDTH_MICRO, r.x, h - rulerDeltaFromBottom );
             lon = lon + gridlonMicro;
             if( lon > 180.0 ) {
                 lon = lon - 360.0;
@@ -1451,6 +1460,12 @@ bool aa1chartnavhelper_pi::LoadConfig(void)
         pConf->Read ( _T( "MagVarIfNoWMM" ),  &m_config_default__magVar, -15.25 );
         pConf->Read ( _T( "MagVarYdeltaIfNoWMM" ),  &m_config_default__magVarYdelta, 0.01 );
         
+        // Config written by older versions has no scale entries: default to 1.0.
+        pConf->Read ( _T( "RoseScale" ),  &m_roseScale, 1.0 );
+        pConf->Read ( _T( "TextScale" ),  &m_textScale, 1.0 );
+        if (m_roseScale < 0.5 || m_roseScale > 5.0) m_roseScale = 1.0;
+        if (m_textScale < 0.5 || m_textScale > 5.0) m_textScale = 1.0;
+
         pConf->Read ( _T( "PrefferedCompassRoseCx"), &m_preffered_compass_rose_cx, 0);
         pConf->Read ( _T( "PrefferedCompassRoseCy"), &m_preffered_compass_rose_cy, 0);
 
@@ -1499,6 +1514,9 @@ bool aa1chartnavhelper_pi::SaveConfig(void)
         pConf->Write ( _T( "MagVarIfNoWMM" ),  m_config_default__magVar);
         pConf->Write ( _T( "MagVarYdeltaIfNoWMM" ),  m_config_default__magVarYdelta);
         
+        pConf->Write ( _T( "RoseScale" ),  m_roseScale);
+        pConf->Write ( _T( "TextScale" ),  m_textScale);
+
         pConf->Write ( _T( "PrefferedCompassRoseCx"), m_preffered_compass_rose_cx);
         pConf->Write ( _T( "PrefferedCompassRoseCy"), m_preffered_compass_rose_cy);
         
@@ -1564,11 +1582,15 @@ void aa1chartnavhelper_pi::ShowPlotSettings()
     dialog->m_checkBoxUseDefaultVar->SetValue(m_useDefaultMagVar);
     dialog->m_textDefaultVar->SetValue(wxString::Format("%.2f", m_config_default__magVar));
     dialog->m_textDefaultVarYearDelta->SetValue(wxString::Format("%.2f", m_config_default__magVarYdelta));
+    dialog->m_scRoseScale->SetValue(m_roseScale);
+    dialog->m_scTextScale->SetValue(m_textScale);
 
     if(dialog->ShowModal() == wxID_OK)
     {
         m_useDefaultMagVar = dialog->m_checkBoxUseDefaultVar->GetValue();
         m_year_for_MagVar = dialog->m_scCtrlValYearSpacing->GetValue();
+        m_roseScale = dialog->m_scRoseScale->GetValue();
+        m_textScale = dialog->m_scTextScale->GetValue();
         
         wxString testVal = dialog->m_textDefaultVar->GetValue();
         if(!testVal.ToDouble(&m_config_default__magVar))

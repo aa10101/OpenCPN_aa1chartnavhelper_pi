@@ -156,6 +156,30 @@ Aa1ChartNavHelperPlotSettingsDialogBase::Aa1ChartNavHelperPlotSettingsDialogBase
 	m_staticTextDefaultVar3->Wrap( -1 );
 	gSizer2->Add( m_staticTextDefaultVar3, 0, wxALL, 5 );
 
+	m_staticTextRoseScale = new wxStaticText( this, wxID_ANY, _("Rose scale"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextRoseScale->Wrap( -1 );
+	gSizer2->Add( m_staticTextRoseScale, 0, wxALL, 5 );
+
+	m_scRoseScale = new wxSpinCtrlDouble( this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 0.5, 5.0, 1.0, 0.1 );
+	m_scRoseScale->SetDigits( 2 );
+	gSizer2->Add( m_scRoseScale, 0, wxALL, 5 );
+
+	m_staticTextRoseScaleHint = new wxStaticText( this, wxID_ANY, _("size of the whole rose"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextRoseScaleHint->Wrap( -1 );
+	gSizer2->Add( m_staticTextRoseScaleHint, 0, wxALL, 5 );
+
+	m_staticTextTextScale = new wxStaticText( this, wxID_ANY, _("Text scale"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextTextScale->Wrap( -1 );
+	gSizer2->Add( m_staticTextTextScale, 0, wxALL, 5 );
+
+	m_scTextScale = new wxSpinCtrlDouble( this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 0.5, 5.0, 1.0, 0.1 );
+	m_scTextScale->SetDigits( 2 );
+	gSizer2->Add( m_scTextScale, 0, wxALL, 5 );
+
+	m_staticTextTextScaleHint = new wxStaticText( this, wxID_ANY, _("size of all text"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_staticTextTextScaleHint->Wrap( -1 );
+	gSizer2->Add( m_staticTextTextScaleHint, 0, wxALL, 5 );
+
 	
 	m_bAbout = new wxButton( this, wxID_ANY, _("About"), wxDefaultPosition, wxDefaultSize, 0 );
 	gSizer2->Add( m_bAbout, 0, wxALL, 5 );

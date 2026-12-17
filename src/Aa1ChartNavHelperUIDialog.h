@@ -108,6 +108,12 @@ class Aa1ChartNavHelperPlotSettingsDialogBase : public wxDialog
 		wxStaticText* m_staticTextDefaultVar1;
 		wxStaticText* m_staticTextDefaultVar2;
 		wxStaticText* m_staticTextDefaultVar3;
+		wxStaticText* m_staticTextRoseScale;
+		wxSpinCtrlDouble* m_scRoseScale;
+		wxStaticText* m_staticTextRoseScaleHint;
+		wxStaticText* m_staticTextTextScale;
+		wxSpinCtrlDouble* m_scTextScale;
+		wxStaticText* m_staticTextTextScaleHint;
 
 		Aa1ChartNavHelperPlotSettingsDialogBase( wxWindow* parent, wxWindowID id = wxID_ANY, const wxString& title = _("Chart Nav Helper Setting"), const wxPoint& pos = wxDefaultPosition, const wxSize& size = wxSize( 375,270 ), long style = wxDEFAULT_DIALOG_STYLE );
 		~Aa1ChartNavHelperPlotSettingsDialogBase();

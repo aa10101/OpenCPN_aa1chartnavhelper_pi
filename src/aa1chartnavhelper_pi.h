@@ -160,6 +160,14 @@ private:
     double        m_config_default__magVar;
     double        m_config_default__magVarYdelta;
 
+    // User scale factors for high resolution screens (1.0 = original size).
+    // m_roseScale scales the geometry of the compass rose (radius, ticks, offsets),
+    // m_textScale scales all text (rose labels and ruler labels) independently.
+    double        m_roseScale;
+    double        m_textScale;
+    int           RoseS(double v) const { return wxRound(v * m_roseScale); }
+    int           TextPt(int basePt) const { int p = wxRound(basePt * m_textScale); return p < 1 ? 1 : p; }
+
     double        m_receved_from_wmm__magVar;
     double        m_receved_from_wmm__magVarYdelta;
 
