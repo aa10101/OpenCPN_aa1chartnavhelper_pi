@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug plugin in OpenCPN",
+      "type": "cppvsdbg",
+      "request": "launch",
+      // Parameters come from environment variable OCPN_ROOT (see settings.json).
+      "program": "${env:OCPN_ROOT}/build/Debug/opencpn.exe",
+      "args": [],
+      "cwd": "${env:OCPN_ROOT}/build/Debug",
+      "environment": [
+        { "name": "PATH", "value": "${env:OCPN_ROOT}/cache/wxWidgets-3.3.4/lib/vc14x_x64_dll;${env:PATH}" }
+      ]
+    }
+  ]
+}

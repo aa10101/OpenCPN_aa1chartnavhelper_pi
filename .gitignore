@@ -50,7 +50,9 @@ RelWithDebInfo/
 MinSizeRel/
 
 # ── IDE and editor noise ──────────────────────────────────────────────────────
-.vscode/
+.vscode/*
+!.vscode/launch.json
+!.vscode/settings.json
 .idea/
 *.kdev4
 *.cbp

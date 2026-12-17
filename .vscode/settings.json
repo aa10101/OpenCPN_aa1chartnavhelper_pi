@@ -1,0 +1,12 @@
+{
+  // Requires environment variables OCPN_ROOT and OCPN_PLUGIN_INSTALL_DIR.
+  // Example (PowerShell, persistent):
+  //   setx OCPN_ROOT "C:/path/to/OpenCPN2"
+  //   setx OCPN_PLUGIN_INSTALL_DIR "C:/Users/<you>/AppData/Local/opencpn/plugins"
+  "cmake.buildDirectory": "${workspaceFolder}/build",
+  "cmake.configureSettings": {
+    "OCPN_ROOT": "${env:OCPN_ROOT}",
+    "OCPN_PLUGIN_INSTALL_DIR": "${env:OCPN_PLUGIN_INSTALL_DIR}",
+    "OCPN_CREATE_WXJSON_SHIM": "ON"
+  }
+}
