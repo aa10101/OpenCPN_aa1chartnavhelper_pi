@@ -1,0 +1,29 @@
+This is a plugin which adds traditional paper chart navigation helper elements to the OpenCPN display screens and mainly to the printed OpenCPN screens: a true and magnetic compass rose and latitude/longitude rulers.
+
+A use case for this plugin: First plan the route and draw the route using other OpenCPN plugins and tools. After a route is planned, the areas of the chart around the route should be printed while the chart navigation helper (this plugin) is enabled and the navigation helper elements are displayed. Now, in case the electronic navigation system on your boat fails, the printed OpenCPN screens could be used to help you to locate yourself.
+
+The other intent of this plugin is to help the education of manual charting and navigation.
+
+## Which file to download
+
+| File | For |
+|---|---|
+| `aa1chartnavhelper_pi-@VERSION@-msvc-wx32-10.tar.gz` | The official OpenCPN download for **Windows** (for example 5.14.2). |
+| `aa1chartnavhelper_pi-@VERSION@-darwin-wx32-10.13.6.tar.gz` | The official OpenCPN app for **macOS** (Apple Silicon and Intel). |
+| `aa1chartnavhelper_pi-@VERSION@-ubuntu-x86_64-24.04.tar.gz` | OpenCPN installed from packages on **Ubuntu 24.04** (x86_64). Not the Flatpak version. |
+| `ChartNavHelper-UserGuide.html` | Installation and usage guide with screenshots. |
+
+OpenCPN rejects a file made for another platform with "Incompatible import plugin detected."
+
+## Install
+
+1. Download the `.tar.gz` file for your OpenCPN (see the table). Do not unpack it.
+2. In OpenCPN open **Options > Plugins**, click **Import plugin...** and select the file.
+3. Tick **Enabled** on **Chart Nav Helper** and click **Ok**.
+4. Click the plugin's toolbar button and tick **Enable Compass**.
+
+## Changes in 1.5
+
+- Builds for macOS and Linux in addition to Windows, made by GitHub Actions.
+
+Settings from earlier versions (including Rose scale and Text scale, added in 1.4) are kept.

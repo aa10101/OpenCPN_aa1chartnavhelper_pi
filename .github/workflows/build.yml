@@ -1,12 +1,16 @@
-# Builds the plugin on Windows, Linux and macOS.
+# Builds and packages the plugin on Windows, Linux and macOS.
 #
 #   Windows: 32-bit plugin for the official OpenCPN download (OCPN_FLAVOR=official,
-#            wxWidgets 3.2.9 official vc14x binaries) and the importable
-#            msvc-wx32 tarball.
-#   Linux:   libaa1chartnavhelper_pi.so against Ubuntu's wxWidgets 3.2 (GTK3).
-#   macOS:   libaa1chartnavhelper_pi.dylib against Homebrew's wxWidgets.
+#            wxWidgets 3.2.9 official vc14x binaries), target msvc-wx32.
+#   Linux:   plugin for OpenCPN on Ubuntu 24.04 (Ubuntu's wxWidgets 3.2, GTK3),
+#            target ubuntu-x86_64 24.04.
+#   macOS:   universal (arm64 + x86_64) plugin for the official OpenCPN macOS app,
+#            built against the same prebuilt wxWidgets 3.2 bundle OpenCPN plugins
+#            use, target darwin-wx32 10.13.6.
 #
-# Each job uploads its result as a workflow artifact.
+# Every job produces an importable tarball (Options > Plugins > Import plugin...)
+# and uploads it as a workflow artifact. Pushing a tag ocpnPAAcnh<version> also
+# publishes a GitHub release with all tarballs and the user guide.
 name: build
 
 on:
@@ -79,10 +83,11 @@ jobs:
                      Where-Object FullName -match 'Hostx64\\x86' | Select-Object -First 1 -ExpandProperty FullName
           & $dumpbin /nologo /headers build-official/Release/aa1chartnavhelper_pi.dll | Select-String 'machine \('
           & $dumpbin /nologo /dependents build-official/Release/aa1chartnavhelper_pi.dll
+          tar -tzf (Get-ChildItem build-official/packages/*.tar.gz).FullName
 
       - uses: actions/upload-artifact@v4
         with:
-          name: aa1chartnavhelper_pi-windows-msvc-wx32
+          name: package-windows-msvc-wx32
           path: build-official/packages/*.tar.gz
           if-no-files-found: error
 
@@ -101,56 +106,96 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 
-      - name: Build
-        run: cmake --build build --parallel
+      - name: Build and package
+        run: cmake --build build --target build-packages --parallel
 
-      - name: Check exported plugin entry points
+      - name: Check the plugin and the tarball
         run: |
           nm -D --defined-only build/libaa1chartnavhelper_pi.so | grep -E ' (create_pi|destroy_pi)$'
           echo "Exported symbols: $(nm -D --defined-only build/libaa1chartnavhelper_pi.so | grep -c ' T ')"
-
-      - name: Collect files
-        run: |
-          mkdir -p out/aa1chartnavhelper_pi
-          cp build/libaa1chartnavhelper_pi.so out/
-          cp -r data out/aa1chartnavhelper_pi/
+          tar -tzf build/packages/*.tar.gz
 
       - uses: actions/upload-artifact@v4
         with:
-          name: aa1chartnavhelper_pi-linux-ubuntu-24.04-x86_64
-          path: out/
+          name: package-linux-ubuntu-24.04-x86_64
+          path: build/packages/*.tar.gz
           if-no-files-found: error
 
   macos:
-    name: macOS (Homebrew wxWidgets)
+    name: macOS (universal, OpenCPN wxWidgets 3.2 bundle)
     # macos-latest: GitHub retires older macOS images (macos-14 is no longer available)
     runs-on: macos-latest
+    env:
+      # Prebuilt universal dependencies (wxWidgets 3.2.2 and others) published by the
+      # OpenCPN plugin maintainers and used by the OpenCPN plugin template.
+      MACOS_DEPS_URL: https://dl.cloudsmith.io/public/nohal/opencpn-plugins/raw/files/macos_deps_universal.tar.xz
+      MACOS_DEPS_SHA256: 36eca5efed89539b085649e4c4f691490c351a6fe463422153f775076db9dd54
+      MACOSX_DEPLOYMENT_TARGET: '10.13'
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install dependencies
-        run: brew install wxwidgets
+      - name: Install the OpenCPN macOS dependency bundle into /usr/local
+        run: |
+          curl -fsSL "$MACOS_DEPS_URL" -o /tmp/macos_deps_universal.tar.xz
+          echo "$MACOS_DEPS_SHA256  /tmp/macos_deps_universal.tar.xz" | shasum -a 256 -c -
+          sudo mkdir -p /usr/local
+          sudo tar -C /usr/local -xJf /tmp/macos_deps_universal.tar.xz
+          /usr/local/bin/wx-config --version
+          lipo -info /usr/local/lib/libwx_osx_cocoau_core-3.2.dylib
 
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+        run: >
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET
+          -DwxWidgets_CONFIG_EXECUTABLE=/usr/local/bin/wx-config
 
-      - name: Build
-        run: cmake --build build --parallel
+      - name: Build and package
+        run: cmake --build build --target build-packages --parallel
 
-      - name: Check exported plugin entry points
+      - name: Check the plugin and the tarball
         run: |
           nm -gU build/libaa1chartnavhelper_pi.dylib | grep -E ' _(create_pi|destroy_pi)$'
-          otool -L build/libaa1chartnavhelper_pi.dylib
-
-      - name: Collect files
-        run: |
-          echo "ARCH=$(uname -m)" >> "$GITHUB_ENV"
-          mkdir -p out/aa1chartnavhelper_pi
-          cp build/libaa1chartnavhelper_pi.dylib out/
-          cp -r data out/aa1chartnavhelper_pi/
+          lipo -info build/libaa1chartnavhelper_pi.dylib
+          tar -tzf build/packages/*.tar.gz
 
       - uses: actions/upload-artifact@v4
         with:
-          name: aa1chartnavhelper_pi-macos-${{ env.ARCH }}
-          path: out/
+          name: package-macos-universal
+          path: build/packages/*.tar.gz
           if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    if: startsWith(github.ref, 'refs/tags/ocpnPAAcnh')
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#ocpnPAAcnh}"
+          short="${version%.*}"
+          sed -e "s/@VERSION@/${version}/g" package/release-notes.md.in > release-notes.md
+          cp docs/ChartNavHelper-UserGuide.html dist/
+          ls -l dist
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" dist/* --verify-tag \
+              --title "Aa1ChartNavHelper-Plugin_${short}" --notes-file release-notes.md
+          fi

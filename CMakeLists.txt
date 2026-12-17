@@ -297,52 +297,116 @@ if(OCPN_PLUGIN_INSTALL_DIR)
 endif()
 
 # ---------------------------------------------------------------------------
-# build-packages (Windows):  Release build + standard OpenCPN plugin tarball
+# build-packages:  Release build + standard OpenCPN plugin tarball
 #
-#   cmake --build build --target build-packages
+#   cmake --build <build-dir> --target build-packages
 #
-# Always builds the Release configuration (whatever --config is given) and
-# writes  <build>/packages/aa1chartnavhelper_pi-<version>-<target>-<target-version>.tar.gz
+# Writes  <build>/packages/aa1chartnavhelper_pi-<version>-<target>-<target-version>.tar.gz
 # Install it in OpenCPN with  Options > Plugins > "Import plugin...".
+# On Windows it always builds the Release configuration, whatever --config is given.
+#
+# Tarball layout (OpenCPN strips the top-level folder when installing):
+#   Windows: plugins/<plugin>.dll,  plugins/<plugin>/data/...
+#   Linux:   lib/opencpn/lib<plugin>.so,  share/opencpn/plugins/<plugin>/data/...
+#   macOS:   OpenCPN.app/Contents/PlugIns/lib<plugin>.dylib,
+#            OpenCPN.app/Contents/SharedSupport/plugins/<plugin>/data/...
+#            (wxWidgets library paths are rewritten to @executable_path/../Frameworks/,
+#            where OpenCPN.app keeps its own wxWidgets)
 #
 # OCPN_PKG_TARGET / OCPN_PKG_TARGET_VERSION / OCPN_PKG_TARGET_ARCH must match the
 # OpenCPN build the plugin is meant for (its log line "OCPN_OSDetail: <arch> ;
-# <target> ; <target-version>"). The target defaults to msvc-64 for the dev flavor
-# and msvc-wx32 for the official flavor. The plugin API version is read from
-# src/aa1chartnavhelper_pi.h.
+# <target> ; <target-version>"). Defaults:
+#   Windows dev flavor:       msvc-64       10        x86_64
+#   Windows official flavor:  msvc-wx32     10        x86_64
+#   Linux:                    <distro>-<arch>  <distro version>  <arch>  (from /etc/os-release)
+#   macOS:                    darwin-wx32   10.13.6   CMAKE_OSX_ARCHITECTURES (or the build machine)
+# The plugin API version is read from src/aa1chartnavhelper_pi.h.
 # ---------------------------------------------------------------------------
 if(WIN32)
-  set(OCPN_PKG_TARGET         "${PKG_DEFAULT_TARGET}" CACHE STRING "OpenCPN plugin target (metadata <target>)")
-  set(OCPN_PKG_TARGET_VERSION "10"      CACHE STRING "OpenCPN plugin target version (metadata <target-version>)")
-  set(OCPN_PKG_TARGET_ARCH    "x86_64"  CACHE STRING "OpenCPN plugin target architecture (metadata <target-arch>)")
-
-  file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/src/aa1chartnavhelper_pi.h" _api_lines
-       REGEX "#define[ \t]+MY_API_VERSION_(MAJOR|MINOR)[ \t]+[0-9]+")
-  string(REGEX REPLACE ".*MY_API_VERSION_MAJOR[ \t]+([0-9]+).*" "\\1" _api_major "${_api_lines}")
-  string(REGEX REPLACE ".*MY_API_VERSION_MINOR[ \t]+([0-9]+).*" "\\1" _api_minor "${_api_lines}")
-  set(PKG_API_VERSION "${_api_major}.${_api_minor}")
-
-  set(PKG_VERSION  "${VERSION_MAJOR}.${VERSION_MINOR}.0")
-  set(PKG_NAME     "${PACKAGE_NAME}-${PKG_VERSION}-${OCPN_PKG_TARGET}-${OCPN_PKG_TARGET_VERSION}")
-  set(PKG_ROOT     "${CMAKE_CURRENT_BINARY_DIR}/packages")
-
-  add_custom_target(build-packages
-    COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_CURRENT_BINARY_DIR}"
-            --config Release --target ${PACKAGE_NAME}
-    COMMAND "${CMAKE_COMMAND}"
-            "-DPKG_NAME=${PKG_NAME}"
-            "-DPKG_VERSION=${PKG_VERSION}"
-            "-DPKG_API_VERSION=${PKG_API_VERSION}"
-            "-DPKG_TARGET=${OCPN_PKG_TARGET}"
-            "-DPKG_TARGET_VERSION=${OCPN_PKG_TARGET_VERSION}"
-            "-DPKG_TARGET_ARCH=${OCPN_PKG_TARGET_ARCH}"
-            "-DPKG_ROOT=${PKG_ROOT}"
-            "-DPLUGIN_NAME=${PACKAGE_NAME}"
-            "-DPLUGIN_DLL=${CMAKE_CURRENT_BINARY_DIR}/Release/${PACKAGE_NAME}.dll"
-            "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/PackagePlugin.cmake"
-    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-    COMMENT "Building Release and packaging ${PKG_NAME}.tar.gz"
-    VERBATIM
-  )
+  set(_pkg_target         "${PKG_DEFAULT_TARGET}")
+  set(_pkg_target_version "10")
+  set(_pkg_target_arch    "x86_64")
+  set(_pkg_layout         "windows")
+elseif(APPLE)
+  set(_pkg_target         "darwin-wx32")
+  set(_pkg_target_version "10.13.6")
+  if(CMAKE_OSX_ARCHITECTURES)
+    set(_pkg_target_arch  "${CMAKE_OSX_ARCHITECTURES}")
+  else()
+    set(_pkg_target_arch  "${CMAKE_SYSTEM_PROCESSOR}")
+  endif()
+  set(_pkg_layout         "macos")
+else()
+  set(_os_id "linux")
+  set(_os_version "1")
+  if(EXISTS "/etc/os-release")
+    file(STRINGS "/etc/os-release" _os_release)
+    foreach(_line ${_os_release})
+      if(_line MATCHES "^ID=\"?([^\"]*)\"?$")
+        set(_os_id "${CMAKE_MATCH_1}")
+      elseif(_line MATCHES "^VERSION_ID=\"?([^\"]*)\"?$")
+        set(_os_version "${CMAKE_MATCH_1}")
+      endif()
+    endforeach()
+  endif()
+  set(_arch "${CMAKE_SYSTEM_PROCESSOR}")
+  if(_arch STREQUAL "aarch64")
+    set(_arch "arm64")
+  endif()
+  set(_pkg_target "${_os_id}-${_arch}")
+  if(_os_id STREQUAL "ubuntu" AND _os_version STREQUAL "22.04")
+    set(_pkg_target "ubuntu-wx32-${_arch}")   # OpenCPN's name for Ubuntu 22.04 with wxWidgets 3.2
+  endif()
+  set(_pkg_target_version "${_os_version}")
+  set(_pkg_target_arch    "${_arch}")
+  set(_pkg_layout         "linux")
 endif()
+
+set(OCPN_PKG_TARGET         "${_pkg_target}"         CACHE STRING "OpenCPN plugin target (metadata <target>)")
+set(OCPN_PKG_TARGET_VERSION "${_pkg_target_version}" CACHE STRING "OpenCPN plugin target version (metadata <target-version>)")
+set(OCPN_PKG_TARGET_ARCH    "${_pkg_target_arch}"    CACHE STRING "OpenCPN plugin target architecture (metadata <target-arch>)")
+
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/src/aa1chartnavhelper_pi.h" _api_lines
+     REGEX "#define[ \t]+MY_API_VERSION_(MAJOR|MINOR)[ \t]+[0-9]+")
+string(REGEX REPLACE ".*MY_API_VERSION_MAJOR[ \t]+([0-9]+).*" "\\1" _api_major "${_api_lines}")
+string(REGEX REPLACE ".*MY_API_VERSION_MINOR[ \t]+([0-9]+).*" "\\1" _api_minor "${_api_lines}")
+set(PKG_API_VERSION "${_api_major}.${_api_minor}")
+
+# "arm64;x86_64" would be split into two arguments on the command line below;
+# pass it with commas, PackagePlugin.cmake turns them back into semicolons.
+string(REPLACE ";" "," _pkg_target_arch_arg "${OCPN_PKG_TARGET_ARCH}")
+
+set(PKG_VERSION  "${VERSION_MAJOR}.${VERSION_MINOR}.0")
+set(PKG_NAME     "${PACKAGE_NAME}-${PKG_VERSION}-${OCPN_PKG_TARGET}-${OCPN_PKG_TARGET_VERSION}")
+set(PKG_ROOT     "${CMAKE_CURRENT_BINARY_DIR}/packages")
+
+if(WIN32)
+  # Multi-config generator: build Release explicitly and use its output.
+  set(_pkg_build_cmd "${CMAKE_COMMAND}" --build "${CMAKE_CURRENT_BINARY_DIR}"
+                     --config Release --target ${PACKAGE_NAME})
+  set(_pkg_plugin_file "${CMAKE_CURRENT_BINARY_DIR}/Release/${PACKAGE_NAME}.dll")
+else()
+  set(_pkg_build_cmd "${CMAKE_COMMAND}" --build "${CMAKE_CURRENT_BINARY_DIR}"
+                     --target ${PACKAGE_NAME})
+  set(_pkg_plugin_file "$<TARGET_FILE:${PACKAGE_NAME}>")
+endif()
+
+add_custom_target(build-packages
+  COMMAND ${_pkg_build_cmd}
+  COMMAND "${CMAKE_COMMAND}"
+          "-DPKG_NAME=${PKG_NAME}"
+          "-DPKG_VERSION=${PKG_VERSION}"
+          "-DPKG_API_VERSION=${PKG_API_VERSION}"
+          "-DPKG_TARGET=${OCPN_PKG_TARGET}"
+          "-DPKG_TARGET_VERSION=${OCPN_PKG_TARGET_VERSION}"
+          "-DPKG_TARGET_ARCH=${_pkg_target_arch_arg}"
+          "-DPKG_LAYOUT=${_pkg_layout}"
+          "-DPKG_ROOT=${PKG_ROOT}"
+          "-DPLUGIN_NAME=${PACKAGE_NAME}"
+          "-DPLUGIN_FILE=${_pkg_plugin_file}"
+          "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/PackagePlugin.cmake"
+  WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+  COMMENT "Packaging ${PKG_NAME}.tar.gz"
+  VERBATIM
+)
