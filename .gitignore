@@ -53,8 +53,9 @@ MinSizeRel/
 # ── IDE and editor noise ──────────────────────────────────────────────────────
 .vscode/*
 !.vscode/launch.json
-!.vscode/settings.json
 !.vscode/tasks.json
+# settings.json is personal (colours, local paths): never track it
+.vscode/settings.json
 .idea/
 *.kdev4
 *.cbp
